@@ -3,7 +3,13 @@
 // 緯度経度で書いた「島の輪郭」と「各国の中心点」から、ボロノイ分割で簡略な国境ポリゴンを作る。
 const fs = require('fs');
 const KX = 60, KY = 74, OX = 20, OY = 20;
-const proj = ([lon, lat]) => [(lon - 129) * KX + OX, (45.8 - lat) * KY + OY];
+const RAW = JSON.parse(fs.readFileSync(__dirname + '/map_raw.json', 'utf8'));
+// 参考画像の座標 → ゲームの座標（拡大して余白を付ける）
+let bb = [1e9, 1e9, -1e9, -1e9];
+Object.values(RAW.provinces).flat().flat().forEach(([x, y]) => { bb = [Math.min(bb[0], x), Math.min(bb[1], y), Math.max(bb[2], x), Math.max(bb[3], y)]; });
+const SC = 1.5, MG = 30;
+const tx = ([x, y]) => [(x - bb[0]) * SC + MG, (y - bb[1]) * SC + MG];
+const proj = ([lon, lat]) => tx([RAW.affine[0][0] * lon + RAW.affine[0][1] * lat + RAW.affine[0][2], RAW.affine[1][0] * lon + RAW.affine[1][1] * lat + RAW.affine[1][2]]);
 const r1 = v => Math.round(v * 10) / 10;
 
 // ---- 島の輪郭 (lon,lat) ----
@@ -107,32 +113,18 @@ function clipHalf(poly, a, b, c) { // keep a*x+b*y<=c
   }
   return out;
 }
-const islandPoly = {}; for (const k in ISLANDS) islandPoly[k] = ISLANDS[k].map(proj);
-const seeds = P.map(p => ({ name: p[0], isl: p[2], pt: proj([p[3], p[4]]) }));
-const polys = {};
-seeds.forEach(s => {
-  let poly = islandPoly[s.isl].slice();
-  seeds.forEach(t => {
-    if (t === s || t.isl !== s.isl) return;
-    const [sx, sy] = s.pt, [tx, ty] = t.pt;
-    const a = tx - sx, b = ty - sy, c = (tx * tx + ty * ty - sx * sx - sy * sy) / 2;
-    poly = clipHalf(poly, a, b, c);
-  });
-  polys[s.name] = poly.filter((p, i) => { const q = poly[(i + 1) % poly.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.05; });
-});
+const polysAll = {}; // 国名 -> 多角形の配列（飛び地があれば複数）
+for (const n in RAW.provinces) polysAll[n] = RAW.provinces[n].map(p => p.map(tx));
+const islandPolys = RAW.islands.map(p => p.map(tx));
+const polys = {}; for (const n in polysAll) polys[n] = polysAll[n].slice().sort((a, b) => Math.abs(area(b)) - Math.abs(area(a)))[0]; // 最大の部分
 const centroid = poly => { let cx = 0, cy = 0, a = 0; for (let i = 0; i < poly.length; i++) { const [x1, y1] = poly[i], [x2, y2] = poly[(i + 1) % poly.length]; const f = x1 * y2 - x2 * y1; a += f; cx += (x1 + x2) * f; cy += (y1 + y2) * f; } a /= 2; return [cx / (6 * a), cy / (6 * a)]; };
 const inPoly = (pt, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) c = !c; } return c; };
 const segDist = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy; let t = l ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };
 const distToPoly = (p, poly) => Math.min(...poly.map((a, i) => segDist(p, a, poly[(i + 1) % poly.length])));
 
-// 隣接（共有頂点2つ以上）
 const adj = {}; P.forEach(p => adj[p[0]] = new Set());
 const names = P.map(p => p[0]);
-for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) {
-  const A = polys[names[i]], B = polys[names[j]]; let n = 0;
-  A.forEach(a => { if (B.some(b => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.8)) n++; });
-  if (n >= 2) { adj[names[i]].add(names[j]); adj[names[j]].add(names[i]); }
-}
+RAW.adj.forEach(([a, b]) => { adj[a].add(b); adj[b].add(a); });
 SEA_LINKS.forEach(([a, b]) => { adj[a].add(b); adj[b].add(a); });
 
 // 乱数（再現性のため固定シード）
@@ -141,10 +133,10 @@ const hash = s => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0))
 
 const pathOf = poly => 'M' + poly.map(p => r1(p[0]) + ',' + r1(p[1])).join('L') + 'Z';
 const provinces = P.map(p => {
-  const poly = polys[p[0]]; const isl = islandPoly[p[2]];
-  let c = centroid(poly); if (!inPoly(c, poly)) c = seeds.find(s => s.name === p[0]).pt;
+  const poly = polys[p[0]];
+  let c = centroid(poly); if (!inPoly(c, poly)) c = RAW.seeds[p[0]] ? tx(RAW.seeds[p[0]]) : poly[0];
   // 海に面しているか
-  let coast = 0; poly.forEach((a, i) => { const b = poly[(i + 1) % poly.length]; const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (distToPoly(m, isl) < 0.6) coast += Math.hypot(a[0] - b[0], a[1] - b[1]); });
+  let coast = 0; poly.forEach((a, i) => { const b = poly[(i + 1) % poly.length]; const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (Math.min(...islandPolys.map(q => distToPoly(m, q))) < 1.2) coast += Math.hypot(a[0] - b[0], a[1] - b[1]); });
   const mv = p[5], h = hash(p[0]);
   const mts = [];
   if (MOUNTAINOUS.has(p[0])) {
@@ -159,15 +151,15 @@ const provinces = P.map(p => {
   }
   return {
     id: p[0], name: p[0], kana: p[1], region: p[8],
-    d: pathOf(poly), cx: r1(c[0]), cy: r1(c[1]), area: Math.round(Math.abs(area(poly))),
-    neighbors: [...adj[p[0]]].sort(), coastal: coast > 8,
+    d: polysAll[p[0]].map(pathOf).join(''), cx: r1(c[0]), cy: r1(c[1]), area: Math.round(Math.abs(area(poly))),
+    neighbors: [...adj[p[0]]].sort(), coastal: coast > 10,
     koku: mv * 10000, gold: mv * 30 + (h % 40), food: mv * 100 + (h % 300), troops: Math.round(mv * 6) * 10 + (h % 5) * 10, loyalty: 55 + (h % 30),
     castle: { name: p[6], wall: p[7] }, mts,
   };
 });
 const fuji = proj([138.73, 35.36]);
 const rivers = RIVERS.map(r => { const q = r.map(proj); let d = 'M' + r1(q[0][0]) + ',' + r1(q[0][1]); for (let i = 1; i < q.length; i++) { const m = [(q[i-1][0] + q[i][0]) / 2, (q[i-1][1] + q[i][1]) / 2]; d += 'Q' + r1(q[i-1][0] + (q[i][0]-q[i-1][0])*0.2 + 4) + ',' + r1(m[1]) + ' ' + r1(q[i][0]) + ',' + r1(q[i][1]); } return d; });
-const W = 1100, H = 1180; // viewBox
+const W = Math.ceil((bb[2] - bb[0]) * SC + MG * 2), H = Math.ceil((bb[3] - bb[1]) * SC + MG * 2); // viewBox
 
 // ---- 大名 ----
 // [id, 名, 色, 家紋, 本拠, 家紋の表示名]
@@ -213,7 +205,7 @@ const out = `// 天下布武伝 国と城のデータ（tools/gen_data.js で生
 // 国: 石高(koku)・金・兵糧・兵数・民忠・城(名前と城壁)・隣接。大名と開始年代の領国配置も持つ。
 'use strict';
 const MAP_SIZE = ${JSON.stringify({ w: W, h: H })};
-const ISLAND_PATHS = ${JSON.stringify(Object.values(islandPoly).map(pathOf))};
+const ISLAND_PATHS = ${JSON.stringify(islandPolys.map(pathOf))};
 const FUJI = ${JSON.stringify({ x: r1(fuji[0]), y: r1(fuji[1]) })};
 const RIVER_PATHS = ${JSON.stringify(rivers)};
 const PROVINCES = ${JSON.stringify(provinces)};
