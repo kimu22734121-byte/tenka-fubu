@@ -23,6 +23,7 @@ document.write('<link rel="stylesheet" href="css/style.css?v=' + V + '">');
     <div class="tb-item"><small>国数</small><b id="tbCount">—</b></div>
     <div class="tb-item"><small>金</small><b id="tbGold">—</b></div>
     <div class="tb-item"><small>兵糧</small><b id="tbFood">—</b></div>
+    <div class="tb-item"><small>未命令</small><b id="tbIdle">—</b></div>
     <button class="fuda small" id="btnDaimyo" type="button">勢力一覧</button>
   </header>
 
@@ -42,11 +43,11 @@ document.write('<link rel="stylesheet" href="css/style.css?v=' + V + '">');
     <div class="panel-grip" id="panelGrip"><span></span></div>
     <div id="panelBody"></div>
     <nav class="cmds" aria-label="命令">
-      <button class="fuda" type="button" disabled>内政</button>
-      <button class="fuda" type="button" disabled>軍事</button>
-      <button class="fuda" type="button" disabled>人事</button>
-      <button class="fuda" type="button" disabled>外交</button>
-      <button class="fuda red" type="button" disabled>ターン終了</button>
+      <button class="fuda" id="cmdNaisei" type="button" disabled>内政</button>
+      <button class="fuda" type="button" disabled title="第3段階で追加">軍事</button>
+      <button class="fuda" type="button" disabled title="第5段階で追加">人事</button>
+      <button class="fuda" type="button" disabled title="第5段階で追加">外交</button>
+      <button class="fuda red" id="cmdEnd" type="button">ターン終了</button>
     </nav>
   </section>
 </div>
@@ -57,20 +58,28 @@ document.write('<link rel="stylesheet" href="css/style.css?v=' + V + '">');
     <h1 class="title-main"><span>天</span><span>下</span><span>布</span><span>武</span><span class="den">伝</span></h1>
     <div class="title-line"></div>
     <p class="title-desc">六十余州に覇を競え。</p>
-    <button class="fuda big" id="btnStart" type="button">日本地図を見る</button>
-    <p class="title-note">第1段階：地図表示と国の選択</p>
+    <button class="fuda big" id="btnStart" type="button">天下を目指す</button>
+    <p class="title-note">第2段階：大名選択と内政</p>
   </div>
 </section>
 
+<section id="select" class="screen hidden">
+  <div class="sel-head"><b>大名をえらぶ</b><span>永禄三年（1560年）桶狭間のころ</span></div>
+  <div class="sel-grid" id="selGrid"></div>
+  <div class="sel-detail" id="selDetail"></div>
+</section>
+
+<div id="seasonBanner" class="hidden"><div class="sb-fall" id="sbFall"></div><div class="sb-scroll"><small id="sbEra"></small><b id="sbText"></b></div></div>
+
 <div id="overlay" class="hidden">
-  <div class="sheet" role="dialog" aria-label="勢力一覧">
-    <div class="sheet-head"><b>勢力一覧</b><span id="sheetNote">タップで領国を強調</span><button class="fuda small" id="btnCloseSheet" type="button">閉じる</button></div>
-    <div class="sheet-body" id="daimyoList"></div>
+  <div class="sheet" role="dialog" aria-label="ダイアログ">
+    <div class="sheet-head"><b id="sheetTitle">勢力一覧</b><span id="sheetNote">タップで領国を強調</span><button class="fuda small" id="btnCloseSheet" type="button">閉じる</button></div>
+    <div class="sheet-body" id="sheetBody"></div>
   </div>
 </div>
 
 <script>
-['data', 'busho', 'map', 'main'].forEach(function (n) { document.write('<script src="js/' + n + '.js?v=' + V + '"><\/script>'); });
+['data', 'busho', 'intro', 'game', 'map', 'main'].forEach(function (n) { document.write('<script src="js/' + n + '.js?v=' + V + '"><\/script>'); });
 </script>
 </body>
 </html>

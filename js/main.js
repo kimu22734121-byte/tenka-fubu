@@ -1,52 +1,61 @@
-// 天下布武伝 画面の制御（第1段階：タイトル→日本地図→国の選択・情報表示・勢力一覧）
+// 天下布武伝 画面の制御（第2段階：大名選択→地図→内政の命令→ターン進行）
 'use strict';
 (() => {
   const $ = id => document.getElementById(id);
   const scenario = SCENARIOS[0];
-  const SEASONS = ['春', '夏', '秋', '冬'];
+  const SEASONS = Game.SEASONS;
   const ERAS = [[1596, '慶長'], [1593, '文禄'], [1573, '天正'], [1570, '元亀'], [1558, '永禄'], [1555, '弘治'], [1532, '天文']];
   const KANJI = '〇一二三四五六七八九';
   const kanjiNum = n => n === 1 ? '元' : n < 10 ? KANJI[n] : n < 20 ? '十' + (n % 10 ? KANJI[n % 10] : '') : KANJI[Math.floor(n / 10)] + '十' + (n % 10 ? KANJI[n % 10] : '');
   const wareki = y => { const e = ERAS.find(e => y >= e[0]); return e ? e[1] + kanjiNum(y - e[0] + 1) + '年' : y + '年'; };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const fmt = Game.fmt;
 
-  // 地図の持ち主（開始年代の配置）
-  const owners = {};
-  Object.entries(scenario.owners).forEach(([did, provs]) => provs.forEach(p => owners[p] = did));
-  const game = { year: scenario.year, season: 0, owners };
+  Game.init(scenario, null);
+  const game = Game.state;
+  let curPid = null, busy = false;
 
   const valClass = v => v >= 90 ? 'top' : v >= 80 ? 'hi' : '';
+  const power = b => b.lead + b.bu + b.chi + b.sei + b.mi;
   const bushoIn = pid => BUSHO.filter(b => b.prov === pid && b.status !== '死亡')
-    .sort((a, b) => (b.id === 'oda_nobunaga') - (a.id === 'oda_nobunaga') || (a.status === '浪人') - (b.status === '浪人') || (b.lead + b.bu + b.chi + b.sei + b.mi) - (a.lead + a.bu + a.chi + a.sei + a.mi));
-  const ownedBy = did => PROVINCES.filter(p => game.owners[p.id] === did);
+    .sort((a, b) => (b.id === 'oda_nobunaga') - (a.id === 'oda_nobunaga') || (a.status === '浪人') - (b.status === '浪人') || power(b) - power(a));
 
-  function renderTop(did) {
+  // ---------- 上部・下部の表示 ----------
+  function renderTop() {
     $('tbDate').textContent = `${wareki(game.year)}（${game.year}） ${SEASONS[game.season]}`;
-    if (!did) { ['tbDaimyo', 'tbCount', 'tbGold', 'tbFood'].forEach(i => $(i).textContent = '—'); $('tbDaimyo').textContent = '観覧中'; return; }
-    const d = DAIMYO_BY_ID[did], ps = ownedBy(did);
-    $('tbDaimyo').textContent = d.name; $('tbCount').textContent = ps.length + '国';
-    $('tbGold').textContent = ps.reduce((s, p) => s + p.gold, 0).toLocaleString();
-    $('tbFood').textContent = ps.reduce((s, p) => s + p.food, 0).toLocaleString();
+    const did = game.player;
+    if (!did) { ['tbDaimyo', 'tbCount', 'tbGold', 'tbFood', 'tbIdle'].forEach(i => $(i).textContent = '—'); return; }
+    const t = Game.totals(did);
+    $('tbDaimyo').textContent = DAIMYO_BY_ID[did].name; $('tbCount').textContent = t.n + '国';
+    $('tbGold').textContent = fmt(t.gold); $('tbFood').textContent = fmt(t.food);
+    const idle = Game.idleCount(did); $('tbIdle').textContent = idle + '人';
+  }
+  function updateCmds() {
+    const mine = curPid && game.owners[curPid] === game.player && game.player;
+    $('cmdNaisei').disabled = !(mine && Game.vassals(curPid).length);
+    $('cmdEnd').disabled = !game.player || busy;
   }
 
   function renderPanel(pid) {
-    const body = $('panelBody');
-    if (!pid) { body.innerHTML = '<div class="empty">地図の国をタップしてください</div>'; renderTop(null); return; }
-    const p = PROVINCE_BY_ID[pid], did = game.owners[pid], d = did ? DAIMYO_BY_ID[did] : null;
-    const bs = bushoIn(pid);
+    curPid = pid; const body = $('panelBody');
+    if (!pid) { body.innerHTML = '<div class="empty">地図の国をタップしてください</div>'; renderTop(); updateCmds(); return; }
+    const p = PROVINCE_BY_ID[pid], st = game.prov[pid], did = game.owners[pid], d = did ? DAIMYO_BY_ID[did] : null;
+    const bs = bushoIn(pid), mine = did && did === game.player;
     body.innerHTML = `
       <div class="ph"><span class="pname">${p.name}</span><span class="pkana">${p.kana}</span><span class="region">${p.region}</span>${p.coastal ? '<span class="region" style="background:#2f5578">海沿い</span>' : ''}
-        <span class="owner-chip">${monSvg(d, 42)}${d ? esc(d.name) + (d.capital === pid ? '<span class="tag">本拠</span>' : '') : '空き国'}</span></div>
+        <span class="owner-chip">${monSvg(d, 42)}${d ? esc(d.name) + (d.capital === pid ? '<span class="tag">本拠</span>' : '') : '空き国'}${mine ? '<span class="tag" style="background:#b3341f">自領</span>' : ''}</span></div>
       <div class="stats">
-        <div class="stat"><small>石高</small><b>${(p.koku / 10000).toLocaleString()}万石</b></div>
-        <div class="stat"><small>金</small><b>${p.gold.toLocaleString()}</b></div>
-        <div class="stat"><small>兵糧</small><b>${p.food.toLocaleString()}</b></div>
-        <div class="stat"><small>兵数</small><b>${p.troops.toLocaleString()}</b></div>
-        <div class="stat"><small>民忠 ${p.loyalty}</small><div class="bar"><i style="width:${p.loyalty}%"></i></div></div>
+        <div class="stat"><small>石高</small><b>${(st.koku / 10000).toFixed(st.koku % 10000 ? 1 : 0)}万石</b></div>
+        <div class="stat"><small>金</small><b>${fmt(st.gold)}</b></div>
+        <div class="stat"><small>兵糧</small><b>${fmt(st.food)}</b></div>
+        <div class="stat"><small>兵数</small><b>${fmt(st.troops)}</b></div>
+        <div class="stat"><small>民忠 ${st.loyalty}</small><div class="bar"><i style="width:${st.loyalty}%"></i></div></div>
+        <div class="stat"><small>商業 ${st.comm}</small><div class="bar"><i style="width:${st.comm}%;background:linear-gradient(90deg,#c9a24a,#e6c76e)"></i></div></div>
+        <div class="stat"><small>治水 ${st.flood}</small><div class="bar"><i style="width:${st.flood}%;background:linear-gradient(90deg,#3f6f9f,#6aa0c8)"></i></div></div>
       </div>
-      <div class="castle"><span>🏯</span><b>${p.castle.name}</b><small>城壁 ${p.castle.wall}</small><div class="bar wall"><i style="width:${p.castle.wall}%"></i></div></div>
-      <div class="sec">いる武将</div>
-      <div class="bl">${bs.length ? bs.map(b => bushoRow(b)).join('') : '<div class="empty" style="padding:6px">武将はいません</div>'}</div>
+      <div class="castle"><span>🏯</span><b>${p.castle.name}</b><small>城壁 ${st.wall}</small><div class="bar wall"><i style="width:${st.wall}%"></i></div></div>
+      <div class="sec">いる武将${mine ? `（命令できる武将 ${Game.vassals(pid).filter(Game.canAct).length}人）` : ''}</div>
+      <div class="bl">${bs.length ? bs.map(b => bushoRow(b, mine)).join('') : '<div class="empty" style="padding:6px">武将はいません</div>'}</div>
       <div class="sec">隣接する国</div>
       <div class="chips">${p.neighbors.map(n => { const nd = game.owners[n] ? DAIMYO_BY_ID[game.owners[n]] : null; return `<button class="chip" data-go="${n}"><i style="background:${nd ? nd.color : '#b9ae95'}"></i>${n}</button>`; }).join('')}</div>`;
     body.scrollTop = 0;
@@ -54,34 +63,149 @@
       const to = b.getAttribute('data-go'); TenkaMap.showArrow(pid, to, 1500);
       setTimeout(() => { TenkaMap.focusOn(to); TenkaMap.select(to); }, 650);
     });
-    renderTop(did);
+    renderTop(); updateCmds();
   }
-  function bushoRow(b) {
+  function bushoRow(b, mine) {
     const age = game.year - b.born, nobu = b.id === 'oda_nobunaga';
+    const done = mine && b.status === '仕官中' && b.daimyo === game.player && !Game.canAct(b);
     return `<div class="bsh${nobu ? ' nobu' : ''}${b.status === '浪人' ? ' ronin' : ''}">
-      <div class="nm">${b.custom ? '<span class="star">★</span>' : ''}${esc(b.name)}${nobu ? '<span class="tag" style="background:#8a5a00">別格</span>' : ''}${b.status === '浪人' ? '<span class="tag ronin">浪人</span>' : ''}</div>
-      <div class="sub">${age}歳・${esc(b.heishu)}${b.daimyo ? '' : ''}</div>
+      <div class="nm">${b.custom ? '<span class="star">★</span>' : ''}${esc(b.name)}${nobu ? '<span class="tag" style="background:#8a5a00">別格</span>' : ''}${b.status === '浪人' ? '<span class="tag ronin">浪人</span>' : ''}${done ? '<span class="tag" style="background:#6a5a40">済</span>' : ''}</div>
+      <div class="sub">${age}歳・${esc(b.heishu)}</div>
       <div class="abl">${BUSHO_STATS.map(([k, l]) => `<div>${l}<b class="${valClass(b[k])}">${b[k]}</b></div>`).join('')}</div></div>`;
   }
+  const refresh = () => renderPanel(curPid);
+
+  // ---------- ダイアログ（下から出る札） ----------
+  function showSheet(title, note, html, flow) {
+    $('sheetTitle').textContent = title; $('sheetNote').textContent = note || '';
+    const body = $('sheetBody'); body.className = 'sheet-body' + (flow ? ' flow' : ''); body.innerHTML = html; body.scrollTop = 0;
+    $('overlay').classList.remove('hidden'); return body;
+  }
+  const closeSheet = () => $('overlay').classList.add('hidden');
 
   // 勢力一覧
   function openDaimyoList() {
-    const list = DAIMYO.map(d => ({ d, n: ownedBy(d.id).length })).sort((a, b) => b.n - a.n);
-    $('daimyoList').innerHTML = list.map(({ d, n }) => `<button class="dm" data-d="${d.id}">${monSvg(d, 36)}<b>${esc(d.name)}</b><small>${n}国</small></button>`).join('');
-    $('daimyoList').querySelectorAll('.dm').forEach(b => b.onclick = () => {
+    const list = DAIMYO.map(d => ({ d, n: Game.ownedBy(d.id).length })).sort((a, b) => b.n - a.n);
+    const body = showSheet('勢力一覧', 'タップで領国を強調', list.map(({ d, n }) => `<button class="dm" data-d="${d.id}">${monSvg(d, 36)}<b>${esc(d.name)}${d.id === game.player ? ' <span class="tag" style="background:#b3341f">自</span>' : ''}</b><small>${n}国</small></button>`).join(''));
+    body.querySelectorAll('.dm').forEach(b => b.onclick = () => {
       const did = b.getAttribute('data-d'), on = TenkaMap.state.focusDaimyo === did;
       TenkaMap.focusDaimyo(on ? null : did);
       if (!on) { const d = DAIMYO_BY_ID[did]; closeSheet(); TenkaMap.focusOn(d.capital, 1.6); TenkaMap.select(d.capital); }
       else closeSheet();
     });
-    $('overlay').classList.remove('hidden');
   }
-  const closeSheet = () => $('overlay').classList.add('hidden');
 
-  function start() {
-    $('title').classList.add('out'); $('app').classList.remove('hidden');
-    setTimeout(() => $('title').classList.add('hidden'), 700);
-    requestAnimationFrame(() => { TenkaMap.fit(); renderPanel(null); renderTop(null); });
+  // ---------- 内政 ----------
+  let nai = null;
+  function openNaisei() {
+    if (!curPid) return;
+    nai = { pid: curPid, bid: null, msg: null, ok: true }; renderNaisei();
+  }
+  function renderNaisei() {
+    const { pid } = nai, p = PROVINCE_BY_ID[pid], st = game.prov[pid];
+    const vs = Game.vassals(pid), free = vs.filter(Game.canAct);
+    if (!free.some(b => b.id === nai.bid)) nai.bid = free.length ? free.slice().sort((a, b) => b.sei - a.sei)[0].id : null;
+    const who = BUSHO.find(b => b.id === nai.bid);
+    const html = `
+      <div class="sec">担当する武将（1人1季節に1つ）</div>
+      <div class="who">${vs.map(b => `<button class="wbtn${b.id === nai.bid ? ' sel' : ''}" data-b="${b.id}" ${Game.canAct(b) ? '' : 'disabled'}>${esc(b.name)}${Game.canAct(b) ? '' : '（済）'}<small>統${b.lead} 政${b.sei} 魅${b.mi}</small></button>`).join('')}</div>
+      ${nai.msg ? `<div class="res${nai.ok ? '' : ' ng'}">${esc(nai.msg)}</div>` : ''}
+      <div class="sec">命令</div>
+      <div class="cmdlist">${Game.DOMESTIC.map(c => {
+        const cost = Object.entries(c.cost).map(([k, v]) => (k === 'gold' ? '金' : '兵糧') + ' ' + v).join('・');
+        const ok = who && Game.affordable(c, st);
+        const pv = who ? Game.preview(c.id, pid, who).text : '';
+        return `<button class="cmdbtn" data-c="${c.id}" ${ok ? '' : 'disabled'}><span class="ic">${c.icon}</span><b>${c.name}</b><span class="cost">${cost}</span><span class="ds">${c.desc}（${c.stat}）${who ? `<em>予想：${pv}</em>` : ''}</span></button>`;
+      }).join('')}</div>
+      ${free.length ? '' : '<div class="note">この国の武将は、みな命令を出し終えた。ターンを終えるとまた命令できる。</div>'}`;
+    const body = showSheet(`内政　${p.name}`, `金 ${fmt(st.gold)}　兵糧 ${fmt(st.food)}`, html, true);
+    body.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { nai.bid = b.getAttribute('data-b'); nai.msg = null; renderNaisei(); });
+    body.querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
+      const r = Game.doCommand(b.getAttribute('data-c'), pid, nai.bid);
+      nai.msg = r.msg; nai.ok = r.ok; nai.bid = null; renderNaisei(); refresh();
+    });
+  }
+
+  // ---------- ターン終了と季節の演出 ----------
+  function endTurnFlow() {
+    if (busy || !game.player) return;
+    const idle = Game.idleCount(game.player);
+    if (idle > 0) {
+      const body = showSheet('ターン終了', '', `<p style="margin:6px 0">まだ命令を出していない武将が <b>${idle}人</b> います。<br>このままターンを終えますか？</p>
+        <div class="dlg-btns"><button class="fuda" id="dlgBack" type="button">もどる</button><button class="fuda red" id="dlgOk" type="button">終える</button></div>`, true);
+      body.querySelector('#dlgBack').onclick = closeSheet;
+      body.querySelector('#dlgOk').onclick = () => { closeSheet(); runTurn(); };
+    } else runTurn();
+  }
+  function runTurn() {
+    busy = true; updateCmds();
+    const rep = Game.endTurn();
+    playSeason(rep).then(() => { busy = false; renderPanel(curPid); showReport(rep); });
+  }
+  function playSeason(rep) {
+    return new Promise(res => {
+      const el = $('seasonBanner'), fall = $('sbFall');
+      el.className = 's' + rep.season; $('sbEra').textContent = rep.newYear ? '新年' : '季節はめぐる';
+      $('sbText').textContent = `${wareki(rep.year)} ${SEASONS[rep.season]}`;
+      fall.innerHTML = Array.from({ length: 22 }, () => `<i style="left:${Math.random() * 100}%;--dx:${(Math.random() * 120 - 60).toFixed(0)}px;--rot:${(Math.random() * 540).toFixed(0)}deg;animation-duration:${(1.4 + Math.random() * 1.0).toFixed(2)}s;animation-delay:${(Math.random() * 0.6).toFixed(2)}s"></i>`).join('');
+      void el.offsetWidth; el.classList.remove('hidden');
+      setTimeout(() => { el.classList.add('hidden'); res(); }, 2100);
+    });
+  }
+  function showReport(rep) {
+    const items = [];
+    const d = rep.delta;
+    if (d) {
+      const sg = n => `<b class="${n >= 0 ? 'up' : 'dn'}">${n >= 0 ? '+' : '−'}${fmt(Math.abs(n))}</b>`;
+      items.push(`<li>金の増減 ${sg(d.gold)}　兵糧の増減 ${sg(d.food)}</li>`);
+    }
+    rep.lines.forEach(l => items.push(`<li class="${l.kind}">${esc(l.text)}</li>`));
+    if (rep.newYear) items.push(`<li>${wareki(rep.year)}（${rep.year}年）を迎えた。</li>`);
+    const t = Game.totals(game.player);
+    const body = showSheet(`${wareki(rep.year)} ${SEASONS[rep.season]}の報せ`, `国 ${t.n}　金 ${fmt(t.gold)}　兵糧 ${fmt(t.food)}`,
+      `<ul class="rep">${items.join('') || '<li>大きな出来事はなく、静かに季節が過ぎた。</li>'}</ul>
+       <div class="note">${rep.season === 1 || rep.season === 3 ? '金の収入があった季節。' : rep.season === 2 ? '秋は米の収穫で兵糧が増える。' : '収入は夏・冬に金、秋に兵糧。'}</div>
+       <div class="dlg-btns"><button class="fuda" id="dlgOk" type="button">よし</button></div>`, true);
+    body.querySelector('#dlgOk').onclick = closeSheet;
+  }
+
+  // ---------- 大名選択 ----------
+  let pick = null;
+  const stars = n => '★'.repeat(n) + `<i>${'★'.repeat(5 - n)}</i>`;
+  function buildSelect() {
+    const list = DAIMYO.filter(d => d.player);
+    $('selGrid').innerHTML = list.map(d => {
+      const n = scenario.owners[d.id].length, info = DAIMYO_INTRO[d.id];
+      return `<button class="sel-card" data-d="${d.id}">${monSvg(d, 64)}<b>${esc(d.name)}</b><small>${esc(info.title)}</small><span class="stars">${stars(info.level)}</span><small>${n}国</small></button>`;
+    }).join('');
+    $('selGrid').querySelectorAll('.sel-card').forEach(c => c.onclick = () => selectDaimyo(c.getAttribute('data-d')));
+    $('selDetail').innerHTML = '<div class="sel-empty">大名をタップして、くわしく見る</div>';
+  }
+  function selectDaimyo(did) {
+    pick = did;
+    $('selGrid').querySelectorAll('.sel-card').forEach(c => c.classList.toggle('on', c.getAttribute('data-d') === did));
+    const d = DAIMYO_BY_ID[did], info = DAIMYO_INTRO[did], ps = scenario.owners[did];
+    const bs = BUSHO.filter(b => b.daimyo === did).sort((a, b) => power(b) - power(a));
+    const koku = ps.reduce((s, id) => s + PROVINCE_BY_ID[id].koku, 0) / 10000;
+    $('selDetail').innerHTML = `<div class="sd-main"><div class="sd-name">${esc(d.name)}家　<span class="stars" style="font-size:14px">難しさ ${stars(info.level)}</span></div>
+      <p>${esc(info.text)}</p><div class="meta">領国：${ps.join('・')}（${koku.toFixed(0)}万石）／本拠：${esc(d.capital)}／武将 ${bs.length}人（${bs.slice(0, 3).map(b => esc(b.name)).join('・')}ほか）</div></div>
+      <div class="sd-btns"><button class="fuda" id="selBack" type="button">もどる</button><button class="fuda red" id="selGo" type="button">この家で始める</button></div>`;
+    $('selBack').onclick = () => { $('select').classList.add('hidden'); $('title').classList.remove('hidden', 'out'); };
+    $('selGo').onclick = () => startGame(pick);
+  }
+  function startGame(did) {
+    game.player = did;
+    $('select').classList.add('hidden'); $('title').classList.add('hidden');
+    $('app').classList.remove('hidden');
+    requestAnimationFrame(() => {
+      TenkaMap.fit(); renderPanel(null);
+      const d = DAIMYO_BY_ID[did];
+      setTimeout(() => { TenkaMap.focusOn(d.capital, 1.6); TenkaMap.select(d.capital); }, 80);
+    });
+  }
+  function toSelect() {
+    $('title').classList.add('out'); setTimeout(() => $('title').classList.add('hidden'), 700);
+    $('select').classList.remove('hidden');
   }
 
   TenkaMap.init(pid => renderPanel(pid));
@@ -91,12 +215,15 @@
   btn3d.onclick = () => set3d(!TenkaMap.state.mode3d);
   let want3d = false; try { want3d = localStorage.getItem('tenka_map3d') === '1'; } catch (_) {}
   if (want3d) { TenkaMap.state.mode3d = false; setTimeout(() => set3d(true), 0); }
-  $('btnStart').onclick = start;
+  buildSelect();
+  $('btnStart').onclick = toSelect;
   $('btnDaimyo').onclick = openDaimyoList;
   $('btnCloseSheet').onclick = closeSheet;
+  $('cmdNaisei').onclick = openNaisei;
+  $('cmdEnd').onclick = endTurnFlow;
   $('overlay').onclick = e => { if (e.target === $('overlay')) closeSheet(); };
   document.addEventListener('contextmenu', e => e.preventDefault());
   // 地図が表示されてからサイズを確定させる
   $('app').classList.remove('hidden'); TenkaMap.fit(); $('app').classList.add('hidden');
-  window.__tenka = { game, TenkaMap };
+  window.__tenka = { game, Game, TenkaMap };
 })();
