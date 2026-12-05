@@ -178,10 +178,10 @@ const DAIMYO = [
  ['hatano','波多野','#9a8060','hishi','丹波'], ['isshiki','一色','#8a5a6a','bars','丹後'], ['yamana','山名','#6a8f78','mitsuboshi','但馬'],
  ['bessho','別所','#a0905a','kuyo','播磨'], ['urakami','浦上','#7a6a90','uroko','備前'], ['mimura','三村','#8f7050','cross','備中'],
  ['ogasawara','小笠原','#5f8a9a','mokko','石見'], ['sogo','十河','#98708a','tomoe','讃岐'], ['kono','河野','#6a9070','sun','伊予'],
- ['akizuki','秋月','#8a7a60','kiri','筑前'], ['kamachi','蒲池','#7a8aa8','hishi','筑後'], ['sagara','相良','#9a6a50','mitsuboshi','肥後'],
+ ['chikushi','筑紫','#8a7a60','kiri','筑前'], ['kamachi','蒲池','#7a8aa8','hishi','筑後'], ['sagara','相良','#9a6a50','mitsuboshi','肥後'],
  ['ito','伊東','#6a8a68','kikyo','日向'], ['kimotsuki','肝付','#80706a','bars','大隅'], ['kakizaki','蠣崎','#7a8a9a','kuyo','蝦夷'],
  ['shiba','斯波','#8a9a6a','mokko','陸中'], ['kasai','葛西','#9a7a70','ichi','陸前'], ['iwaki','岩城','#7a9aa8','sun','磐城'],
- ['chiba','千葉','#a88a5a','tomoe','下総'], ['kitsuki','松浦','#6a7a90','kikyo','豊前'], ['yamauchi','山内','#907a60','bars','備後'], ['ohuchi','大内残党','#8a6a7a','hishi','美作'],
+ ['chiba','千葉','#a88a5a','tomoe','下総'], ['kitsuki','松浦','#6a7a90','kikyo','豊前'], ['sugihara','杉原','#907a60','bars','備後'], ['miura','三浦','#8a6a7a','hishi','美作'],
 ];
 // 1560年（永禄3年）の領国配置
 const OWNERS_1560 = {
@@ -190,8 +190,8 @@ const OWNERS_1560 = {
   chosokabe:['土佐'], amago:['出雲','伯耆'], otomo:['豊後','豊前'], ryuzoji:['肥前'], satake:['常陸'], satomi:['上総'], ashikaga:['山城'],
   nanbu:['陸奥'], andou:['羽後'], ashina:['岩代'], utsunomiya:['下野'], nagano:['上野'], honma:['佐渡'], jinbo:['越中'], hatakeyama:['能登'],
   ikko:['加賀'], rokkaku:['近江'], kitabatake:['伊勢'], saika:['紀伊'], hatano:['丹波'], isshiki:['丹後'], yamana:['但馬','因幡'], bessho:['播磨'],
-  urakami:['備前'], mimura:['備中'], ogasawara:['石見'], sogo:['讃岐'], kono:['伊予'], akizuki:['筑前'], kamachi:['筑後'], sagara:['肥後'],
-  ito:['日向'], kimotsuki:[], kakizaki:['蝦夷'], shiba:['陸中'], kasai:['陸前'], iwaki:['磐城'], chiba:['下総'], kitsuki:[], yamauchi:['備後'], ohuchi:['美作'],
+  urakami:['備前'], mimura:['備中'], ogasawara:['石見'], sogo:['讃岐'], kono:['伊予'], chikushi:['筑前'], kamachi:['筑後'], sagara:['肥後'],
+  ito:['日向'], kimotsuki:[], kakizaki:['蝦夷'], shiba:['陸中'], kasai:['陸前'], iwaki:['磐城'], chiba:['下総'], kitsuki:[], sugihara:['備後'], miura:['美作'],
 };
 // 空き国（持ち主なし）= OWNERS に出てこない国
 const used = new Set(Object.values(OWNERS_1560).flat());
