@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1b1510">
+<title>天下布武伝</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Yuji+Boku&family=Shippori+Mincho:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app" class="hidden">
+  <header id="topbar">
+    <div class="tb-title">天下布武伝</div>
+    <div class="tb-item tb-date" id="tbDate">—</div>
+    <div class="tb-item"><small>勢力</small><b id="tbDaimyo">—</b></div>
+    <div class="tb-item"><small>国数</small><b id="tbCount">—</b></div>
+    <div class="tb-item"><small>金</small><b id="tbGold">—</b></div>
+    <div class="tb-item"><small>兵糧</small><b id="tbFood">—</b></div>
+    <button class="fuda small" id="btnDaimyo" type="button">勢力一覧</button>
+  </header>
+
+  <main id="mapwrap">
+    <svg id="map" xmlns="http://www.w3.org/2000/svg" aria-label="日本地図"></svg>
+    <div class="paper-overlay"></div>
+    <div class="map-ctl">
+      <button class="fuda round" id="zin" type="button" aria-label="拡大">＋</button>
+      <button class="fuda round" id="zout" type="button" aria-label="縮小">－</button>
+      <button class="fuda round" id="zfit" type="button" aria-label="全体">全</button>
+    </div>
+    <div class="map-hint" id="mapHint">国をタップ／ドラッグで移動／ピンチで拡大</div>
+  </main>
+
+  <section id="panel">
+    <div class="panel-grip" id="panelGrip"><span></span></div>
+    <div id="panelBody"></div>
+    <nav class="cmds" aria-label="命令">
+      <button class="fuda" type="button" disabled>内政</button>
+      <button class="fuda" type="button" disabled>軍事</button>
+      <button class="fuda" type="button" disabled>人事</button>
+      <button class="fuda" type="button" disabled>外交</button>
+      <button class="fuda red" type="button" disabled>ターン終了</button>
+    </nav>
+  </section>
+</div>
+
+<section id="title" class="screen">
+  <div class="title-inner">
+    <div class="title-sub">戦国シミュレーション</div>
+    <h1 class="title-main"><span>天</span><span>下</span><span>布</span><span>武</span><span class="den">伝</span></h1>
+    <div class="title-line"></div>
+    <p class="title-desc">六十余州に覇を競え。</p>
+    <button class="fuda big" id="btnStart" type="button">日本地図を見る</button>
+    <p class="title-note">第1段階：地図表示と国の選択</p>
+  </div>
+</section>
+
+<div id="overlay" class="hidden">
+  <div class="sheet" role="dialog" aria-label="勢力一覧">
+    <div class="sheet-head"><b>勢力一覧</b><span id="sheetNote">タップで領国を強調</span><button class="fuda small" id="btnCloseSheet" type="button">閉じる</button></div>
+    <div class="sheet-body" id="daimyoList"></div>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/busho.js"></script>
+<script src="js/map.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
