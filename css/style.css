@@ -110,7 +110,7 @@ body.noanim .waves, body.noanim #selPath { animation: none; }
 .ph .pname { font-family: var(--brush); font-size: 28px; line-height: 1; letter-spacing: .1em; }
 .ph .pkana { font-size: 12px; color: #6a5a40; }
 .ph .region { font-size: 11px; background: var(--ink2); color: #eadfc3; padding: 1px 8px; border-radius: 10px; letter-spacing: .1em; }
-.owner-chip { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; border-radius: 20px; background: rgba(255,255,255,.4); border: 1px solid rgba(60,40,20,.35); font-weight: 700; }
+.owner-chip { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; padding: 3px 12px 3px 4px; font-size: 17px; border-radius: 20px; background: rgba(255,255,255,.4); border: 1px solid rgba(60,40,20,.35); font-weight: 700; }
 .owner-chip svg { display: block; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 6px; margin-bottom: 8px; }
 .stat { background: rgba(255,255,255,.35); border: 1px solid rgba(60,40,20,.3); border-radius: 4px; padding: 3px 8px; }

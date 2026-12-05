@@ -3,31 +3,58 @@
 const SVGNS = 'http://www.w3.org/2000/svg';
 const NO_OWNER_COLOR = '#b9ae95';
 
-// ---- 家紋（-10〜10の座標で描く） ----
+// ---- 家紋（-10〜10の座標で描く）。実在の家紋を単純化した形。色は c（地は呼び出し側で和紙色） ----
+const INK = '#241b13';
 function monInner(type, c) {
-  const st = `fill="none" stroke="${c}" stroke-width="1.5"`, fl = `fill="${c}"`;
-  const rot = (n, f) => Array.from({ length: n }, (_, i) => `<g transform="rotate(${(360 / n) * i})">${f}</g>`).join('');
+  const W = w => `fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"`, F = `fill="${c}"`;
+  const rot = (n, f, off) => Array.from({ length: n }, (_, i) => `<g transform="rotate(${(360 / n) * i + (off || 0)})">${f}</g>`).join('');
+  const ring = (r, w) => `<circle r="${r}" ${W(w || 1.3)}/>`;
+  const bird = (x, y, sx) => `<g transform="translate(${x},${y}) scale(${sx},1)"><ellipse rx="2.5" ry="1.7" ${F}/><circle cx="2.1" cy="-1.5" r="1.2" ${F}/><path d="M-2,0L-5,-1.3L-4.5,1Z" ${F}/><path d="M3,-1.6L4.4,-1.2L3.1,-0.9Z" ${F}/></g>`;
+  const star5 = (r, r2) => { let p = ''; for (let i = 0; i < 10; i++) { const rr = i % 2 ? r2 : r, a = Math.PI * i / 5 - Math.PI / 2; p += (i ? 'L' : 'M') + (rr * Math.cos(a)).toFixed(2) + ',' + (rr * Math.sin(a)).toFixed(2); } return p + 'Z'; };
+  const bars = (n, w, h, gap, y0) => Array.from({ length: n }, (_, i) => `<rect x="${-w / 2}" y="${(y0 || 0) + (i - (n - 1) / 2) * gap - h / 2}" width="${w}" height="${h}" ${F}/>`).join('');
+  const sq = (x, y, r) => `<rect x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" ${W(1.1)}/>`;
+  const mokko = (r, k) => rot(k, `<circle cx="0" cy="${-r * .62}" r="${r * .42}" ${W(1.1)}/><circle cx="0" cy="${-r * .6}" r="${r * .13}" ${F}/>`) + `<circle r="${r * .2}" ${F}/>`;
+  const tomoe = (dir, r) => rot(3, `<circle cx="0" cy="${-r * .5}" r="${r * .3}" ${F}/><path d="M${-dir * r * .3},${-r * .5}Q${-dir * r * .2},${-r * .95} ${dir * r * .55},${-r * .82}Q${dir * r * .1},${-r * .75} ${dir * r * .3},${-r * .45}Z" ${F}/>`);
   switch (type) {
-    case 'mokko': return `<circle r="8.3" ${st}/>` + [[-3.3, -3.3], [3.3, -3.3], [-3.3, 3.3], [3.3, 3.3]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.7" ${fl}/>`).join('');
-    case 'hishi': return [[0, -4.2], [4.2, 0], [0, 4.2], [-4.2, 0]].map(([x, y]) => `<path d="M${x},${y - 3.6}L${x + 3.6},${y}L${x},${y + 3.6}L${x - 3.6},${y}Z" ${fl}/>`).join('');
-    case 'tora': return `<circle r="8.3" ${st}/><path d="M-5,4Q-4,-6 0,-7Q-1,-1 0,0Q1,-1 0,-7Q4,-6 5,4Q0,1 -5,4Z" ${fl}/>`;
-    case 'mitsuboshi': return `<rect x="-7" y="-5.5" width="14" height="2.6" ${fl}/>` + [-4.6, 0, 4.6].map(x => `<circle cx="${x}" cy="3" r="2.2" ${fl}/>`).join('');
-    case 'uroko': return `<path d="M0,-8L-4,-1L4,-1Z M-4,-0.4L-8,6.6L0,6.6Z M4,-0.4L0,6.6L8,6.6Z" ${fl}/>`;
-    case 'tomoe': return `<circle r="8.6" ${st}/>` + rot(3, `<circle cx="0" cy="-3.6" r="2.4" ${fl}/><path d="M0,-6Q6,-5 5,1" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round"/>`);
-    case 'cross': return `<circle r="8.3" ${st}/><path d="M-8,0H8M0,-8V8" stroke="${c}" stroke-width="2" fill="none"/>`;
-    case 'kiri': return `<ellipse cx="0" cy="-5" rx="1.9" ry="3" ${fl}/><ellipse cx="-4.4" cy="-2.2" rx="1.9" ry="3" transform="rotate(-35 -4.4 -2.2)" ${fl}/><ellipse cx="4.4" cy="-2.2" rx="1.9" ry="3" transform="rotate(35 4.4 -2.2)" ${fl}/><ellipse cx="0" cy="0.8" rx="1.9" ry="3.2" ${fl}/><path d="M-6,5.5H6M0,2V8" stroke="${c}" stroke-width="1.6" fill="none"/>`;
-    case 'kuyo': return `<circle r="2" ${fl}/>` + rot(8, `<circle cx="0" cy="-5.8" r="1.8" ${fl}/>`);
-    case 'kikyo': return rot(5, `<path d="M0,-1L-3.2,-7Q0,-9.8 3.2,-7Z" ${fl}/>`);
-    case 'bars': return `<circle r="8.5" ${st}/><path d="M-6.4,-4.4H6.4M-7.6,0H7.6M-6.4,4.4H6.4" stroke="${c}" stroke-width="2" fill="none"/>`;
-    case 'ichi': return `<circle r="8.4" ${st}/><rect x="-6" y="-1.3" width="12" height="2.6" ${fl}/><circle cx="0" cy="-4.8" r="1.7" ${fl}/><circle cx="0" cy="4.8" r="1.7" ${fl}/>`;
-    case 'sun': return `<circle r="3.6" ${fl}/>` + rot(8, `<path d="M0,-5.4V-8.6" stroke="${c}" stroke-width="1.7" stroke-linecap="round"/>`);
-    default: return `<circle r="8" ${st}/>`;
+    case 'oda': return ring(8.8, 1.2) + mokko(8.2, 5);                                   // 織田木瓜
+    case 'mitsumori': return [[0, -4.2], [-4.2, 3], [4.2, 3]].map(([x, y]) => `<g transform="translate(${x},${y}) scale(.46)">${mokko(8, 4)}<circle r="8.8" ${W(1.6)}/></g>`).join(''); // 三つ盛木瓜
+    case 'takeda': return [[0, -4.4], [4.4, 0], [0, 4.4], [-4.4, 0]].map(([x, y]) => `<path d="M${x},${y - 4.4}L${x + 4.4},${y}L${x},${y + 4.4}L${x - 4.4},${y}Z" ${F}/><path d="M${x},${y - 1.6}L${x + 1.6},${y}L${x},${y + 1.6}L${x - 1.6},${y}Z" fill="#f4ecd8"/>`).join(''); // 武田菱
+    case 'takesuzume': return `<path d="M-6,6Q-8,-2 -3,-6M-6,6Q-3,0 0,-2M6,6Q8,-2 3,-6M6,6Q3,0 0,-2M0,8V1" ${W(1.3)}/><path d="M-1,-7Q-5,-8 -7,-5Q-3,-5 -1,-7ZM1,-7Q5,-8 7,-5Q3,-5 1,-7Z" ${F}/>` + bird(-3, 2.5, 1) + bird(3, 2.5, -1); // 竹に雀
+    case 'uesugi': return ring(8.8, 1.2) + `<path d="M-5,6Q-6,0 -3,-4M5,6Q6,0 3,-4M0,8V2" ${W(1.2)}/><path d="M-1.4,-6.5Q-5,-7 -6,-4.5Q-3,-4.5 -1.4,-6.5ZM1.4,-6.5Q5,-7 6,-4.5Q3,-4.5 1.4,-6.5Z" ${F}/>` + bird(-3, 1.5, 1) + bird(3, 1.5, -1); // 丸に竹に雀
+    case 'mori': return ring(8.8, 1.2) + `<rect x="-6.6" y="-6.4" width="13.2" height="2.6" ${F}/>` + [[-3.6, -.2], [3.6, -.2], [0, 5.2]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.2" ${F}/>`).join(''); // 一文字に三つ星
+    case 'uroko': return `<path d="M0,-8.4L-4.1,-1L4.1,-1Z M-4.3,-0.2L-8.4,7L0,7Z M4.3,-0.2L0,7L8.4,7Z" ${F}/>`; // 三つ鱗
+    case 'hiki2': return ring(8.8, 1.3) + `<rect x="-7.2" y="-3.9" width="14.4" height="2.6" ${F}/><rect x="-7.2" y="1.3" width="14.4" height="2.6" ${F}/>`; // 二つ引両
+    case 'hiki3': return ring(8.8, 1.3) + `<rect x="-7.4" y="-5.4" width="14.8" height="2" ${F}/><rect x="-7.9" y="-1" width="15.8" height="2" ${F}/><rect x="-7.4" y="3.4" width="14.8" height="2" ${F}/>`; // 三つ引両
+    case 'cross': return ring(8.6, 1.5) + `<path d="M-8.6,0H8.6M0,-8.6V8.6" ${W(2.4)}/>`; // 丸に十字
+    case 'nami': return ring(8.8, 1.2) + `<path d="M-6.4,-1.6Q-3.2,-5.6 0,-1.6T6.4,-1.6M-6.4,3.2Q-3.2,-.8 0,3.2T6.4,3.2" ${W(1.7)}/>`; // 二頭波
+    case 'sangai': return [-4.6, 0, 4.6].map((y, i) => `<path d="M0,${y - (5.2 - i * .6)}L${5.8 - i * .6},${y}L0,${y + (5.2 - i * .6)}L${-5.8 + i * .6},${y}Z" ${W(1.3)}/>`).join(''); // 三階菱
+    case 'katabami7': return ring(8.9, 1.1) + [[0, 0], ...Array.from({ length: 6 }, (_, i) => [5.4 * Math.sin(i * Math.PI / 3), -5.4 * Math.cos(i * Math.PI / 3)])].map(([x, y]) => `<g transform="translate(${x},${y}) scale(.5)"><path d="M0,3C-6,-2 -3,-6 0,-3C3,-6 6,-2 0,3Z" ${F}/><path d="M0,3C-6,8 -9,3 -4,2ZM0,3C6,8 9,3 4,2Z" ${F}/></g>`).join(''); // 七つ片喰
+    case 'yotsume': return sq(-2.9, -2.9, 2.5) + sq(2.9, -2.9, 2.5) + sq(-2.9, 2.9, 2.5) + sq(2.9, 2.9, 2.5) + `<rect x="-6.6" y="-6.6" width="13.2" height="13.2" ${W(1.3)}/>`; // 平四つ目結
+    case 'yotsume45': return `<g transform="rotate(45)">${sq(-2.7, -2.7, 2.3)}${sq(2.7, -2.7, 2.3)}${sq(-2.7, 2.7, 2.3)}${sq(2.7, 2.7, 2.3)}</g>`; // 隅立て四つ目結
+    case 'gyoyo': return ring(8.8, 1.3) + `<path d="M0,6Q-6,2 -5,-4Q-1,-3 0,2Q1,-3 5,-4Q6,2 0,6Z" ${F}/><path d="M0,-7V6" stroke="#f4ecd8" stroke-width=".8"/>`; // 杏葉
+    case 'nichiashi': return `<circle r="2.4" ${F}/>` + rot(12, `<path d="M-1.3,-3.6L0,-9.2L1.3,-3.6Z" ${F}/>`) ; // 十二日足
+    case 'ogi': return `<path d="M0,6.5L-8,-2Q0,-9.5 8,-2Z" ${W(1.3)}/><path d="M0,6.5L-5.5,-4.4M0,6.5L-2.7,-6.2M0,6.5V-6.8M0,6.5L2.7,-6.2M0,6.5L5.5,-4.4" ${W(1)}/><circle cx="0" cy="-2.2" r="2.1" ${F}/>`; // 扇に月
+    case 'tsuru': return ring(8.8, 1.1) + [-1, 1].map(d => `<g transform="scale(${d},1)"><path d="M-.8,5.5Q-1,-1 -4.5,-3Q-4.6,-5.2 -3,-5.4L-3.6,-3.4" ${W(1.2)}/><path d="M-.8,5Q-6.5,3 -7,-1Q-4,0 -2,1.6" ${F}/><circle cx="-3.2" cy="-5.3" r="1" ${F}/></g>`).join(''); // 向い鶴
+    case 'higi': return `<path d="M-6,5L-5,-3M-3,5L-3,-5M0,5V-6M3,5L3,-5M6,5L5,-3" ${W(1.2)}/><path d="M-7,-2Q0,-9 7,-2" ${W(1.2)}/><path d="M-3,6.5Q0,3 3,6.5" ${F}/>`; // 檜扇に鷲羽
+    case 'tomoe': return ring(8.9, 1.1) + tomoe(1, 8.4); // 左三つ巴
+    case 'wachigai': return `<circle cx="-2.9" r="5.3" ${W(1.7)}/><circle cx="2.9" r="5.3" ${W(1.7)}/>`; // 輪違い
+    case 'fuji': return ring(8.9, 1.1) + [-1, 1].map(d => `<g transform="scale(${d},1)"><path d="M-1,-6.4Q-5,-7 -6,-3" ${W(1.2)}/>${[[-4.2, -3], [-5.2, -.4], [-3.2, -.2], [-4.2, 2.4], [-2.2, 2.4], [-3.2, 5]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.35" ${F}/>`).join('')}</g>`).join('') + `<path d="M0,-6.6V7" ${W(1.1)}/>`; // 下り藤
+    case 'rindo': return rot(3, `<path d="M0,-1.2Q-3.3,-4.2 -2.7,-8Q0,-7 0,-5.5Q0,-7 2.7,-8Q3.3,-4.2 0,-1.2Z" ${F}/>`) + `<path d="M-6,6Q-9,1 -5,-.5Q-5,3 -2.5,4.5M6,6Q9,1 5,-.5Q5,3 2.5,4.5" ${F} opacity="0"/>` + rot(3, `<path d="M0,0Q-3,3 -4.6,7.2Q-1,6 0,0Z" ${F}/>`, 60); // 笹竜胆
+    case 'oshiki': return `<path d="M0,-8.6L8.6,0L0,8.6L-8.6,0Z" ${W(1.4)}/>` + bars(3, 8, 1.7, 3.2, 0); // 折敷に三文字
+    case 'warihishi': return ring(8.8, 1.3) + `<g transform="scale(.78)">${monInner('takeda', c)}</g>`; // 丸に割菱
+    case 'tsukihoshi': return `<path d="M-1,-8A8,8 0 1,0 -1,8A6,6 0 1,1 -1,-8Z" transform="translate(-2,0) scale(.82)" ${F}/><path d="${star5(3.6, 1.5)}" transform="translate(3.6,0)" ${F}/>`; // 月星
+    case 'ume': return ring(8.8, 1) + rot(5, `<circle cx="0" cy="-4.4" r="2.9" ${W(1.2)}/>`) + `<circle r="1.5" ${F}/>`; // 梅鉢
+    case 'kiri': return `<path d="M0,-7.8Q-2.4,-6.8 -2,-5Q0,-3.8 2,-5Q2.4,-6.8 0,-7.8Z M-3.4,-7.4Q-6,-4.8 -4.4,-3Q-2.6,-3.4 -2.4,-5.4Q-3.6,-6.4 -3.4,-7.4Z M3.4,-7.4Q6,-4.8 4.4,-3Q2.6,-3.4 2.4,-5.4Q3.6,-6.4 3.4,-7.4Z" ${F}/><path d="M-6.8,-1.2Q-2,-4 0,-1.2Q2,-4 6.8,-1.2Q4,2 0,1Q-4,2 -6.8,-1.2Z M-1,1V7.4M1,1V7.4" ${F}/><path d="M-6,7.6H6" ${W(1.5)}/>`; // 五七桐
+    case 'kikyo': return rot(5, `<path d="M0,-.8L-3.1,-7.4Q0,-9.6 3.1,-7.4Z" ${W(1.2)}/>`) + `<circle r="1.1" ${F}/>`; // 桔梗
+    case 'kuyo': return `<circle r="2.2" ${F}/>` + rot(8, `<circle cx="0" cy="-5.8" r="1.9" ${F}/>`) + ring(8.9, 1); // 九曜
+    case 'sun': return `<circle r="3.4" ${F}/>` + rot(8, `<path d="M0,-5.2V-8.8" ${W(1.8)}/>`); // 日輪
+    default: return ring(8, 1.4);
   }
 }
-// 家紋バッジ（丸い和紙色の地に家紋）
+// 家紋バッジ（丸い和紙色の地に、黒で家紋）
 function monBadge(type, color, r) {
   const k = r / 10;
-  return `<g transform="scale(${k})"><circle r="10.4" fill="#f4ecd8" stroke="#2a2118" stroke-width="1"/><circle r="9" fill="none" stroke="${color}" stroke-width="1.2"/><g transform="scale(.82)">${monInner(type, shade(color, -0.45))}</g></g>`;
+  return `<g transform="scale(${k})"><circle r="10.4" fill="#f4ecd8" stroke="#2a2118" stroke-width="1"/><circle r="9.3" fill="none" stroke="${color}" stroke-width="1.4"/><g transform="scale(.84)">${monInner(type, INK)}</g></g>`;
 }
 function shade(hex, amt) { // 色を暗く(-)/明るく(+)
   const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
@@ -171,11 +198,11 @@ const TenkaMap = (() => {
   }
   function markInner(p) {
     const d = ownerOf(p.id);
-    const castle = `<g class="castle-ic" transform="translate(0,9)"><path d="M-6,4L-4.6,-2H4.6L6,4Z" fill="#f2e9d2" stroke="#2a2118" stroke-width=".9"/><path d="M-6.5,-2L0,-7.2L6.5,-2Z" fill="#3a3a44" stroke="#2a2118" stroke-width=".9"/><path d="M-3.6,-2L0,-4.7L3.6,-2Z" fill="#f2e9d2" stroke="#2a2118" stroke-width=".7"/><path d="M-4,-4.7L0,-9L4,-4.7Z" fill="#3a3a44" stroke="#2a2118" stroke-width=".8"/></g>`;
-    const badge = d ? `<g class="badge" transform="translate(0,-5)">${monBadge(d.mon, d.color, 7.5)}</g>` : `<circle class="badge" cx="0" cy="-5" r="5" fill="#d8cfb4" stroke="#2a2118" stroke-width=".9" opacity=".8"/>`;
+    const castle = `<g class="castle-ic" transform="translate(0,16)"><path d="M-6,4L-4.6,-2H4.6L6,4Z" fill="#f2e9d2" stroke="#2a2118" stroke-width=".9"/><path d="M-6.5,-2L0,-7.2L6.5,-2Z" fill="#3a3a44" stroke="#2a2118" stroke-width=".9"/><path d="M-3.6,-2L0,-4.7L3.6,-2Z" fill="#f2e9d2" stroke="#2a2118" stroke-width=".7"/><path d="M-4,-4.7L0,-9L4,-4.7Z" fill="#3a3a44" stroke="#2a2118" stroke-width=".8"/></g>`;
+    const badge = d ? `<g class="badge" transform="translate(0,-9)">${monBadge(d.mon, d.color, 12)}</g>` : `<circle class="badge" cx="0" cy="-9" r="8" fill="#d8cfb4" stroke="#2a2118" stroke-width=".9" opacity=".8"/>`;
     let flag = '';
-    if (d && d.capital === p.id) flag = `<g class="flag" transform="translate(11,-18)"><path d="M0,0V25" stroke="#2a2118" stroke-width="1.4"/><path d="M.5,1H15.5V13H.5Z" fill="${d.color}" stroke="#2a2118" stroke-width="1"/><g transform="translate(8,7) scale(.5)">${monInner(d.mon, '#f6ecd0')}</g></g>`;
-    return `${flag}${castle}${badge}<text class="nm" y="26" font-size="11">${p.name}</text>`;
+    if (d && d.capital === p.id) flag = `<g class="flag" transform="translate(15,-26)"><path d="M0,0V32" stroke="#2a2118" stroke-width="1.6"/><path d="M.5,1H21.5V17H.5Z" fill="${d.color}" stroke="#2a2118" stroke-width="1"/><g transform="translate(11,9) scale(.68)">${monInner(d.mon, '#f6ecd0')}</g></g>`;
+    return `${flag}${castle}${badge}<text class="nm" y="33" font-size="12">${p.name}</text>`;
   }
 
   // ---- 見た目の更新 ----
@@ -197,9 +224,9 @@ const TenkaMap = (() => {
     const z = s / state.fitS, k = 1 / s * Math.min(1, 0.5 + 0.17 * (z - 1) + 0.0); // 引いているときは小さく、寄ると一定の大きさ
     PROVINCES.forEach(p => {
       const m = refs.mk[p.id]; const px = p.area * s * s;
-      const level = px > 1500 ? 2 : px > 520 ? 1 : 0; // 2=全部 1=家紋と城 0=家紋だけ
+      const level = px > 1900 ? 2 : px > 700 ? 1 : 0; // 2=全部 1=家紋と城 0=家紋だけ
       const dim = state.focusDaimyo && state.owners[p.id] !== state.focusDaimyo;
-      m.g.setAttribute('transform', `translate(${p.cx},${p.cy * K - elevH(p) - (level === 2 ? 8 : level === 1 ? 4 : 0) * k}) scale(${k})`);
+      m.g.setAttribute('transform', `translate(${p.cx},${p.cy * K - elevH(p) - (level === 2 ? 12 : level === 1 ? 6 : 0) * k}) scale(${k})`);
       const nm = m.inner.querySelector('.nm'), fl = m.inner.querySelector('.flag'), cs = m.inner.querySelector('.castle-ic');
       if (cs) cs.style.display = level >= 1 ? '' : 'none';
       if (nm) nm.style.display = level === 2 ? '' : 'none';

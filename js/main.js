@@ -36,7 +36,7 @@
     const bs = bushoIn(pid);
     body.innerHTML = `
       <div class="ph"><span class="pname">${p.name}</span><span class="pkana">${p.kana}</span><span class="region">${p.region}</span>${p.coastal ? '<span class="region" style="background:#2f5578">海沿い</span>' : ''}
-        <span class="owner-chip">${monSvg(d, 26)}${d ? esc(d.name) + (d.capital === pid ? '<span class="tag">本拠</span>' : '') : '空き国'}</span></div>
+        <span class="owner-chip">${monSvg(d, 42)}${d ? esc(d.name) + (d.capital === pid ? '<span class="tag">本拠</span>' : '') : '空き国'}</span></div>
       <div class="stats">
         <div class="stat"><small>石高</small><b>${(p.koku / 10000).toLocaleString()}万石</b></div>
         <div class="stat"><small>金</small><b>${p.gold.toLocaleString()}</b></div>
@@ -67,7 +67,7 @@
   // 勢力一覧
   function openDaimyoList() {
     const list = DAIMYO.map(d => ({ d, n: ownedBy(d.id).length })).sort((a, b) => b.n - a.n);
-    $('daimyoList').innerHTML = list.map(({ d, n }) => `<button class="dm" data-d="${d.id}">${monSvg(d, 28)}<b>${esc(d.name)}</b><small>${n}国</small></button>`).join('');
+    $('daimyoList').innerHTML = list.map(({ d, n }) => `<button class="dm" data-d="${d.id}">${monSvg(d, 36)}<b>${esc(d.name)}</b><small>${n}国</small></button>`).join('');
     $('daimyoList').querySelectorAll('.dm').forEach(b => b.onclick = () => {
       const did = b.getAttribute('data-d'), on = TenkaMap.state.focusDaimyo === did;
       TenkaMap.focusDaimyo(on ? null : did);
