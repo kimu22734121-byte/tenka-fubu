@@ -221,7 +221,7 @@ const TenkaMap = (() => {
     const { s, cx, cy } = state.view, { w, h } = state.size;
     const vw = w / s, vh = h / s, K = state.k;
     svg().setAttribute('viewBox', `${cx - vw / 2} ${cy * K - vh / 2} ${vw} ${vh}`);
-    const z = s / state.fitS, k = 1 / s * Math.min(2.6, 0.85 + 0.3 * (z - 1)); // 全体では小さめ、拡大すると家紋・文字も一緒に大きくなる
+    const z = s / state.fitS, k = 1 / s * Math.min(1.8, 0.62 + 0.2 * (z - 1)); // 全体では小さめ、拡大すると家紋・文字も一緒に大きくなる
     PROVINCES.forEach(p => {
       const m = refs.mk[p.id]; const px = p.area * s * s;
       const level = px > 1900 ? 2 : px > 700 ? 1 : 0; // 2=全部 1=家紋と城 0=家紋だけ
