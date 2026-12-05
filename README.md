@@ -38,4 +38,4 @@ heishu.js（兵種）、chaki.js（茶器・家宝）、events.js（歴史イベ
 海をまたぐ隣接（四国・淡路・佐渡・蝦夷など）は `SEA_LINKS` に手で書いています。国ごとの標高（3Dの高さ）と内陸の指定も `tools/gen_data.js` にあります。国の数や配置を変えたいときは、この表を直して再生成してください。
 
 ## 公開（GitHub Pages）
-`main` に push すると更新されます。古い画面が残らないよう、push の前に `./tools/bump-version.sh` を実行して `index.html` の `?v=` を新しくしてください。
+`main` に push すると更新されます。`index.html` が css/js を読み込む時に10分単位の版番号（`?v=`）を自動で付けるので、古いファイルが残る心配はありません（反映は最大でGitHub側の1〜2分＋10分）。

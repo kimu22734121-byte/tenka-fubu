@@ -8,7 +8,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Yuji+Boku&family=Shippori+Mincho:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261206-0758">
+<script>
+/* 公開ページで古いファイルが残らないよう、読み込むたびに10分単位の版番号を付ける（手作業の更新は不要） */
+var V = Math.floor(Date.now() / 600000);
+document.write('<link rel="stylesheet" href="css/style.css?v=' + V + '">');
+</script>
 </head>
 <body>
 <div id="app" class="hidden">
@@ -65,9 +69,8 @@
   </div>
 </div>
 
-<script src="js/data.js?v=20261206-0758"></script>
-<script src="js/busho.js?v=20261206-0758"></script>
-<script src="js/map.js?v=20261206-0758"></script>
-<script src="js/main.js?v=20261206-0758"></script>
+<script>
+['data', 'busho', 'map', 'main'].forEach(function (n) { document.write('<script src="js/' + n + '.js?v=' + V + '"><\/script>'); });
+</script>
 </body>
 </html>
