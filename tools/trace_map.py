@@ -1,113 +1,114 @@
-# 参考画像（旧国地図）から国境ポリゴンを作る開発用スクリプト。画像そのものはゲームに入れない。
-# 使い方: python3 tools/trace_map.py 参考画像.png  → tools/map_raw.json
+# 参考の旧国地図（白地に灰色の国境線）から国境ポリゴンを作る開発用スクリプト。画像そのものはゲームに入れない。
+# 使い方: python3 tools/trace_map.py 参考画像.webp  → tools/map_raw.json
 import sys, json, math
 import numpy as np, cv2
-src = sys.argv[1]
-im = cv2.imread(src); H, W = im.shape[:2]
-hsv = cv2.cvtColor(im, cv2.COLOR_BGR2HSV); s = hsv[..., 1].astype(int); v = hsv[..., 2].astype(int)
-m = ((s > 40) | (v < 215)).astype(np.uint8)
-m[:, :14] = 0; m[:, -14:] = 0; m[:14] = 0; m[-14:] = 0; m[40:110, :310] = 0
-m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7)))
-cn, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
-mask = np.zeros_like(m)
-for c in cn:
-    if cv2.contourArea(c) > 250: cv2.drawContours(mask, [c], -1, 1, -1)
+from PIL import Image
+a = np.array(Image.open(sys.argv[1]).convert('RGB')).astype(int); H, W = a.shape[:2]
+r, g, b = a[..., 0], a[..., 1], a[..., 2]
+S = 1.02  # 表示座標 → 元画像
+# 国名の位置（表示座標）。画像に無い小さな国は隣へ合流させる
+D = {'蝦夷':(1550,278),'陸奥':(1437,782),'佐渡':(1140,953),'越後':(1207,1036),'上野':(1217,1160),'下野':(1305,1135),'常陸':(1363,1179),
+'下総':(1339,1256),'上総':(1341,1304),'武蔵':(1261,1237),'相模':(1250,1303),'伊豆':(1216,1368),'駿河':(1169,1348),'遠江':(1108,1376),
+'三河':(1047,1352),'尾張':(1004,1329),'甲斐':(1181,1267),'信濃':(1120,1198),'飛騨':(1035,1207),'越中':(1043,1148),'能登':(989,1057),
+'加賀':(966,1165),'越前':(937,1226),'丹後':(823,1261),'但馬':(772,1286),'因幡':(724,1291),'伯耆':(662,1283),'出雲':(586,1306),
+'石見':(510,1349),'美作':(691,1329),'備後':(607,1373),'備中':(656,1368),'備前':(705,1380),'安芸':(541,1397),'周防':(471,1441),
+'長門':(404,1426),'播磨':(771,1353),'丹波':(839,1322),'摂津':(839,1367),'山城':(880,1347),'近江':(928,1345),'河内':(869,1389),
+'大和':(896,1434),'伊勢':(962,1401),'紀伊':(847,1491),'美濃':(1007,1275),'淡路':(777,1421),'讃岐':(692,1437),'阿波':(727,1482),
+'伊予':(570,1508),'土佐':(628,1517),'筑前':(329,1497),'豊前':(388,1504),'筑後':(340,1552),'肥前':(267,1547),'豊後':(431,1571),
+'肥後':(351,1626),'日向':(406,1675),'薩摩':(289,1722),'大隅':(338,1790)}
+LAB = {n: (int(x * S), int(y * S)) for n, (x, y) in D.items()}
+# 東北は画像では「陸奥」「出羽」の2国。ゲームでは7国に分けるので、元画像の座標で種点を置く
+LAB.update({'陸奥': (1430, 710), '陸中': (1465, 850), '陸前': (1425, 975), '磐城': (1420, 1085), '岩代': (1330, 1070), '羽後': (1350, 750), '羽前': (1340, 930)})
+SPLIT = {'陸奥': ['陸奥', '陸中', '陸前', '磐城', '岩代'], '出羽': ['羽後', '羽前']}  # 画像の国 → ゲームの国
 
-# 画像上の国名の位置(px) と 緯度経度（アフィン変換の当てはめ用）
-LAB = {'佐渡':(562,184),'能登':(481,228),'加賀':(461,266),'越中':(507,266),'越後':(580,240),'上野':(582,284),'下野':(622,280),'常陸':(648,309),
-'下総':(631,339),'上総':(634,361),'武蔵':(595,326),'相模':(581,359),'伊豆':(571,384),'駿河':(547,368),'遠江':(520,379),'三河':(497,361),
-'甲斐':(555,336),'信濃':(536,300),'飛騨':(500,293),'美濃':(482,328),'尾張':(470,352),'越前':(447,296),'丹後':(398,299),'丹波':(371,331),
-'但馬':(367,313),'因幡':(354,301),'伯耆':(333,301),'出雲':(293,303),'石見':(245,322),'美作':(342,323),'備前':(331,355),'備中':(315,345),
-'備後':(293,335),'安芸':(265,350),'周防':(222,371),'長門':(200,347),'播磨':(366,344),'摂津':(391,355),'山城':(413,348),'近江':(428,337),
-'河内':(407,370),'大和':(412,393),'伊勢':(442,381),'紀伊':(390,424),'阿波':(341,398),'讃岐':(326,375),'伊予':(260,405),'土佐':(303,413),
-'筑前':(148,381),'豊前':(185,391),'筑後':(148,408),'豊後':(198,425),'肥前':(110,407),'肥後':(138,447),'日向':(177,481),'薩摩':(100,498),'大隅':(138,523)}
-LL = json.load(open('tools/seeds_ll.json'))  # 名前 -> [lon,lat]
-names = list(LL.keys())
-A = np.array([[LL[n][0], LL[n][1], 1] for n in LAB]); bx = np.array([LAB[n][0] for n in LAB]); by = np.array([LAB[n][1] for n in LAB])
-cx, *_ = np.linalg.lstsq(A, bx, rcond=None); cy, *_ = np.linalg.lstsq(A, by, rcond=None)
-def ll2px(lon, lat): return (cx[0]*lon + cx[1]*lat + cx[2], cy[0]*lon + cy[1]*lat + cy[2])
-res = {n: math.hypot(ll2px(*LL[n])[0]-LAB[n][0], ll2px(*LL[n])[1]-LAB[n][1]) for n in LAB}
-print('affine resid max', max(res.items(), key=lambda t: t[1]), 'mean', np.mean(list(res.values())))
+tohoku_seed = {n: LAB[n] for n in ['陸奥', '陸中', '陸前', '磐城', '岩代', '羽後', '羽前']}
+land = ((b - r) <= 3)                     # 海は青み、陸は白〜灰色
+land[1700:, 600:1000] = False            # 琉球の枠
+land = land.astype(np.uint8)
+land = cv2.morphologyEx(land, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+nc, cc, st, _ = cv2.connectedComponentsWithStats(land, connectivity=8)
+keep = np.zeros_like(land)
+for c in range(1, nc):
+    has_seed = any(cc[min(H-1,y+dy), min(W-1,x+dx)] == c for (x, y) in LAB.values() for dx in (-12, 0, 12) for dy in (-12, 0, 12))
+    if st[c, cv2.CC_STAT_AREA] >= 1800 or has_seed: keep[cc == c] = 1
+# 文字などで空いた穴を埋める
+cn, _ = cv2.findContours(keep, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+mask = np.zeros_like(keep)
+for c in cn: cv2.drawContours(mask, [c], -1, 1, -1)
+white = (mask == 1) & (np.minimum(np.minimum(r, g), b) >= 248)  # 国境線・文字以外の白い面
+white = cv2.erode(white.astype(np.uint8), np.ones((3, 3), np.uint8))
+nw, wl = cv2.connectedComponents(white, connectivity=4)
 
-# 種点（ラベルがあればそれ、無ければ緯度経度から）。マスク外なら最も近い陸地へ
-dist_in, lab_in = cv2.distanceTransformWithLabels(1 - mask, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
-ys, xs = np.nonzero(mask)
-def snap(x, y):
-    x, y = int(round(x)), int(round(y))
-    if 0 <= y < H and 0 <= x < W and mask[y, x]: return x, y
-    i = np.argmin((xs - x) ** 2 + (ys - y) ** 2); return int(xs[i]), int(ys[i])
-EXTRA = {'蝦夷', '淡路'}  # 画像に無い（または別描き）の国
-seeds = {}
-for n in names:
-    if n in EXTRA: continue
-    p = LAB.get(n) or ll2px(*LL[n]); seeds[n] = snap(*p)
-# 微調整（画像と合わない種点）
-# 島ごとに「いちばん近い種点」の国に塗り分ける（画像の国境線は薄くて使えないため）
-ncomp, cc = cv2.connectedComponents(mask)
-idx = {n: i + 2 for i, n in enumerate(seeds)}
-ws = np.ones((H, W), np.int32)
-areas = {c: int((cc == c).sum()) for c in range(1, ncomp)}
-for c in range(1, ncomp):
-    ss = [(n, p) for n, p in seeds.items() if cc[p[1], p[0]] == c]
-    if not ss: continue
-    py, px_ = np.nonzero(cc == c)
-    d = np.stack([(px_ - p[0]) ** 2 + (py - p[1]) ** 2 for n, p in ss])
-    k = d.argmin(0)
-    ws[py, px_] = np.array([idx[n] for n, p in ss])[k]
-print('component areas', sorted(areas.values(), reverse=True)[:8])
-# 3倍に拡大してなめらかな境界を作る
-K = 3; HH, WW = H * K, W * K
-best = np.full((HH, WW), -1.0, np.float32); arg = np.zeros((HH, WW), np.int32)
+# 国境線を壁にしたウォーターシェッド：線が途切れている所は、2つの種点のあいだで自然に分かれる
+names = list(LAB.keys()); idx = {n: i + 1 for i, n in enumerate(names)}
+SEA = len(names) + 2
+markers = np.zeros((H, W), np.int32)
+markers[cv2.erode(mask, np.ones((5, 5), np.uint8)) == 0] = SEA
+for n, (x, y) in LAB.items(): cv2.circle(markers, (x, y), 16, idx[n], -1)
+dark = np.clip((255 - np.minimum(np.minimum(r, g), b)) * 9, 0, 255).astype(np.uint8)  # 薄い灰色の国境線を強調
+txt = cv2.dilate((np.minimum(np.minimum(r, g), b) < 175).astype(np.uint8), np.ones((7, 7), np.uint8))  # 文字は消す（国境線より濃い）
+dark[txt > 0] = 0
+dark = cv2.GaussianBlur(dark, (0, 0), 0.8)
+img = cv2.merge([dark, dark, dark])
+ws = cv2.watershed(img, markers)
+lab = np.where((ws > 0) & (ws < SEA) & (mask == 1), ws, 0).astype(np.int32)
+# 渡島半島は蝦夷（津軽海峡のにじみで陸奥側に取られるのを防ぐ）
+yy, xx = np.mgrid[0:H, 0:W]
+lab[(lab > 0) & ((yy < 525) | ((yy < 545) & (xx < 1345)))] = idx['蝦夷']
+# 離れた島の国が別の島へはみ出さないように、島ごとに許される国を限定
+ncm, ccm = cv2.connectedComponents(mask)
+for c in range(1, ncm):
+    inc = ccm == c
+    ok = {idx[n] for n, (x, y) in LAB.items() if inc[y, x] or inc[max(0, y-15):y+15, max(0, x-15):x+15].any()}
+    bad = inc & ~np.isin(lab, list(ok) + [0])
+    lab[bad] = 0
+# 国境線・文字・海岸のにじみなど：近い国へ
+unl = ((lab == 0) & (mask == 1)).astype(np.uint8)
+dist, near = cv2.distanceTransformWithLabels(unl, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
+ly, lx = np.nonzero(unl == 0)
+# 最近傍のラベル付き画素へ
+from scipy.ndimage import distance_transform_edt
+_, (iy, ix) = distance_transform_edt(lab == 0, return_indices=True)
+filled = lab[iy, ix]
+lab = np.where(mask == 1, filled, 0)
+# なめらかにする
+best = np.full((H, W), -1.0, np.float32); arg = np.zeros((H, W), np.int32)
 for n, i in idx.items():
-    ind = (ws == i).astype(np.float32)
-    big = cv2.GaussianBlur(cv2.resize(ind, (WW, HH), interpolation=cv2.INTER_LINEAR), (0, 0), 3.0)
-    upd = big > best; best[upd] = big[upd]; arg[upd] = i
-smask = cv2.GaussianBlur(cv2.resize(mask.astype(np.float32), (WW, HH), interpolation=cv2.INTER_LINEAR), (0, 0), 3.0) > 0.5
-lab = np.where(smask & (arg > 1), arg, 0).astype(np.int32)
+    ind = (lab == i).astype(np.float32)
+    if not ind.any(): print('EMPTY', n); continue
+    bl = cv2.GaussianBlur(ind, (0, 0), 2.0); u = bl > best; best[u] = bl[u]; arg[u] = i
+lab = np.where(mask == 1, arg, 0).astype(np.int32)
 
-# 淡路・蝦夷は緯度経度のポリゴンをそのまま使う
-ISL = json.load(open('tools/extra_islands.json'))
-extra_polys = {}
-for n, pts in ISL.items():
-    px = [ll2px(*p) for p in pts]; extra_polys[n] = px
-if '淡路' in extra_polys:
-    idx['淡路'] = max(idx.values()) + 1
-    cv2.fillPoly(lab, [np.array([[x*K, y*K] for x, y in extra_polys['淡路']], np.int32)], idx['淡路'])
-
-def contours(maskimg, eps):
-    cs, _ = cv2.findContours(maskimg.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
-    out = []
+def contours(m, eps):
+    cs, _ = cv2.findContours(m.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE); out = []
     for c in cs:
-        if cv2.contourArea(c) < 40 * K * K * 0.3: continue
-        a = cv2.approxPolyDP(c, eps, True)[:, 0, :] / K
-        out.append([[round(float(x), 1), round(float(y), 1)] for x, y in a])
+        if cv2.contourArea(c) < 120: continue
+        p = cv2.approxPolyDP(c, eps, True)[:, 0, :]
+        out.append([[int(x), int(y)] for x, y in p])
     return out
-prov = {n: contours(lab == i, 2.0) for n, i in idx.items()}
-# 隣接
+prov = {n: contours(lab == i, 1.6) for n, i in idx.items()}
 pairs = {}
-for a, b in ((lab[:, :-1], lab[:, 1:]), (lab[:-1, :], lab[1:, :])):
-    d = (a != b) & (a > 0) & (b > 0)
-    for x, y in zip(a[d], b[d]):
-        k = (min(x, y), max(x, y)); pairs[k] = pairs.get(k, 0) + 1
+for x, y in ((lab[:, :-5], lab[:, 5:]), (lab[:-5, :], lab[5:, :])):
+    d = (x != y) & (x > 0) & (y > 0)
+    for p, q in zip(x[d], y[d]):
+        k = (min(p, q), max(p, q)); pairs[k] = pairs.get(k, 0) + 1
 inv = {i: n for n, i in idx.items()}
-adj = sorted([inv[a], inv[b]] for (a, b), c in pairs.items() if c >= 15)
-# 島の輪郭（陸地全体）
-land = (lab > 0).astype(np.uint8)
-islands = contours(land, 2.0)
-# 蝦夷
-out = {'provinces': prov, 'adj': adj, 'islands': islands, 'seeds': {n: [x, y] for n, (x, y) in seeds.items()}, 'extra': {}, 'W': W, 'H': H, 'affine': [list(map(float, cx)), list(map(float, cy))]}
-hk = ISL.get('蝦夷')
-if hk:
-    px = [[round(x, 1), round(y, 1)] for x, y in extra_polys['蝦夷']]; out['provinces']['蝦夷'] = [px]; out['islands'].append(px)
-json.dump(out, open('tools/map_raw.json', 'w'), ensure_ascii=False)
-# デバッグ画像
-dbg = im.copy()
-rng = np.random.RandomState(3)
-for n, polys in prov.items():
-    col = tuple(int(v) for v in rng.randint(80, 255, 3))
-    for p in polys:
-        cv2.fillPoly(dbg, [np.array(p, np.float32).round().astype(np.int32)], col)
-for n, polys in prov.items():
-    for p in polys: cv2.polylines(dbg, [np.array(p, np.float32).round().astype(np.int32)], True, (0, 0, 0), 1)
-cv2.imwrite('/tmp/claude-0/s/891617213510/scratchpad/trace_dbg.png', dbg)
-print('regions', len(prov), 'adj', len(adj))
+adj = sorted([inv[p], inv[q]] for (p, q), c in pairs.items() if c >= 14)
+islands = contours(lab > 0, 1.6)
+# 経緯度→画像座標（川や富士山の位置用）
+LL = json.load(open('tools/seeds_ll.json'))
+ns = [n for n in LAB if n in LL and n not in tohoku_seed and n != '蝦夷']
+A = np.array([[LL[n][0], LL[n][1], 1] for n in ns]); bx = np.array([LAB[n][0] for n in ns]); by = np.array([LAB[n][1] for n in ns])
+cx, *_ = np.linalg.lstsq(A, bx, rcond=None); cy, *_ = np.linalg.lstsq(A, by, rcond=None)
+print('affine mean err', np.mean(np.hypot(A @ cx - bx, A @ cy - by)))
+json.dump({'provinces': prov, 'adj': adj, 'islands': islands, 'seeds': {n: list(p) for n, p in LAB.items()}, 'W': W, 'H': H,
+           'affine': [list(map(float, cx)), list(map(float, cy))]}, open('tools/map_raw.json', 'w'), ensure_ascii=False)
+rng = np.random.RandomState(5); dbg = (np.array(Image.open(sys.argv[1]).convert('RGB'))[..., ::-1]).copy()
+for n, ps in prov.items():
+    col = tuple(int(v) for v in rng.randint(90, 255, 3))
+    for p in ps: cv2.fillPoly(dbg, [np.array(p, np.int32)], col)
+for n, ps in prov.items():
+    for p in ps: cv2.polylines(dbg, [np.array(p, np.int32)], True, (0, 0, 0), 1)
+    x, y = LAB[n]; cv2.circle(dbg, (x, y), 4, (0, 0, 255), -1)
+cv2.imwrite('/tmp/claude-0/s/891617213510/scratchpad/trace_dbg2.png', dbg)
+print('regions', len([n for n in prov if prov[n]]), 'adj', len(adj), 'missing', [n for n in names if not prov[n]])

@@ -7,7 +7,7 @@ const RAW = JSON.parse(fs.readFileSync(__dirname + '/map_raw.json', 'utf8'));
 // 参考画像の座標 → ゲームの座標（拡大して余白を付ける）
 let bb = [1e9, 1e9, -1e9, -1e9];
 Object.values(RAW.provinces).flat().flat().forEach(([x, y]) => { bb = [Math.min(bb[0], x), Math.min(bb[1], y), Math.max(bb[2], x), Math.max(bb[3], y)]; });
-const SC = 1.5, MG = 30;
+const SC = 1500 / (bb[2] - bb[0]), MG = 30;
 const tx = ([x, y]) => [(x - bb[0]) * SC + MG, (y - bb[1]) * SC + MG];
 const proj = ([lon, lat]) => tx([RAW.affine[0][0] * lon + RAW.affine[0][1] * lat + RAW.affine[0][2], RAW.affine[1][0] * lon + RAW.affine[1][1] * lat + RAW.affine[1][2]]);
 const r1 = v => Math.round(v * 10) / 10;
