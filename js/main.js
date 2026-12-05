@@ -86,6 +86,11 @@
 
   TenkaMap.init(pid => renderPanel(pid));
   TenkaMap.setOwners(game.owners);
+  // 2D／3D切り替え（設定は保存）
+  const btn3d = $('z3d'), set3d = on => { TenkaMap.set3D(on); btn3d.textContent = on ? '2D' : '3D'; try { localStorage.setItem('tenka_map3d', on ? '1' : '0'); } catch (_) {} };
+  btn3d.onclick = () => set3d(!TenkaMap.state.mode3d);
+  let want3d = false; try { want3d = localStorage.getItem('tenka_map3d') === '1'; } catch (_) {}
+  if (want3d) { TenkaMap.state.mode3d = false; setTimeout(() => set3d(true), 0); }
   $('btnStart').onclick = start;
   $('btnDaimyo').onclick = openDaimyoList;
   $('btnCloseSheet').onclick = closeSheet;

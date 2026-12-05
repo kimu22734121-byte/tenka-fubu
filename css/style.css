@@ -78,6 +78,7 @@ button { font-family: inherit; }
 
 /* 地図の中身 */
 .prov path.land { stroke: #2a2118; stroke-width: .8; stroke-linejoin: round; transition: opacity .2s; cursor: pointer; }
+.prov .wall { pointer-events: none; stroke: #2a2118; stroke-width: .5; stroke-linejoin: round; }
 .prov:hover path.land { filter: brightness(1.1); }
 .prov.dim path.land { opacity: .28; }
 .marks text { font-family: var(--font); font-weight: 700; fill: #1e1812; paint-order: stroke; stroke: rgba(245,236,212,.85); stroke-width: 2.6px; stroke-linejoin: round; text-anchor: middle; pointer-events: none; }
