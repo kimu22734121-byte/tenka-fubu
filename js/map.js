@@ -199,9 +199,9 @@ const TenkaMap = (() => {
   function markInner(p) {
     const d = ownerOf(p.id);
     const castle = `<g class="castle-ic" transform="translate(0,16)"><path d="M-6,4L-4.6,-2H4.6L6,4Z" fill="#f2e9d2" stroke="#2a2118" stroke-width=".9"/><path d="M-6.5,-2L0,-7.2L6.5,-2Z" fill="#3a3a44" stroke="#2a2118" stroke-width=".9"/><path d="M-3.6,-2L0,-4.7L3.6,-2Z" fill="#f2e9d2" stroke="#2a2118" stroke-width=".7"/><path d="M-4,-4.7L0,-9L4,-4.7Z" fill="#3a3a44" stroke="#2a2118" stroke-width=".8"/></g>`;
-    const badge = d ? `<g class="badge" transform="translate(0,-9)">${monBadge(d.mon, d.color, 12)}</g>` : `<circle class="badge" cx="0" cy="-9" r="8" fill="#d8cfb4" stroke="#2a2118" stroke-width=".9" opacity=".8"/>`;
+    const badge = d ? `<g class="badge" transform="translate(0,-10)">${monBadge(d.mon, d.color, 17)}</g>` : `<circle class="badge" cx="0" cy="-10" r="10" fill="#d8cfb4" stroke="#2a2118" stroke-width=".9" opacity=".8"/>`;
     let flag = '';
-    if (d && d.capital === p.id) flag = `<g class="flag" transform="translate(15,-26)"><path d="M0,0V32" stroke="#2a2118" stroke-width="1.6"/><path d="M.5,1H21.5V17H.5Z" fill="${d.color}" stroke="#2a2118" stroke-width="1"/><g transform="translate(11,9) scale(.68)">${monInner(d.mon, '#f6ecd0')}</g></g>`;
+    if (d && d.capital === p.id) flag = `<g class="flag" transform="translate(19,-32)"><path d="M0,0V32" stroke="#2a2118" stroke-width="1.6"/><path d="M.5,1H21.5V17H.5Z" fill="${d.color}" stroke="#2a2118" stroke-width="1"/><g transform="translate(11,9) scale(.68)">${monInner(d.mon, '#f6ecd0')}</g></g>`;
     return `${flag}${castle}${badge}<text class="nm" y="33" font-size="12">${p.name}</text>`;
   }
 
