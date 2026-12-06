@@ -464,6 +464,16 @@ const Game = (() => {
     ST5(); const b = BUSHO.find(x => x.id === bid), p = state.prov[pid]; if (!b || b.prov !== pid || b.status !== '仕官中' || b.daimyo !== state.player) return { ok: false, msg: '任命できない' };
     p.lord = b.id; b.loyalty = clamp(b.loyalty + 5, 0, 100); return { ok: true, msg: `${b.name}を${PROVINCE_BY_ID[pid].name}の城主に任命した（忠誠 +5。政治が高いほど収入が増える）` };
   }
+  function relocate(bid, pid) { // 自領内の武将の配置換え（1人1季節に1回・金はかからない）
+    ST5(); const b = BUSHO.find(x => x.id === bid); if (!b || b.status !== '仕官中' || b.daimyo !== state.player) return { ok: false, msg: '動かせない' };
+    if (state.owners[pid] !== state.player) return { ok: false, msg: '自分の国ではない' };
+    if (b.prov === pid) return { ok: false, msg: 'すでにそこにいる' };
+    if (b.mvTurn === state.turn) return { ok: false, msg: `${b.name}は今季すでに動いた` };
+    if (state.acted.has(b.id)) return { ok: false, msg: `${b.name}は今季すでに働いたので動けない` };
+    if (vassals(b.prov).length <= 1) return { ok: false, msg: `${PROVINCE_BY_ID[b.prov].name}にだれもいなくなってしまう` };
+    const from = b.prov, pf = state.prov[from]; if (pf && pf.lord === b.id) pf.lord = null;
+    b.prov = pid; b.mvTurn = state.turn; return { ok: true, msg: `${b.name}を${PROVINCE_BY_ID[from].name}から${PROVINCE_BY_ID[pid].name}へ移した` };
+  }
   function dismiss(bid) {
     const b = BUSHO.find(x => x.id === bid); if (!b || b.status !== '仕官中' || b.daimyo !== state.player) return { ok: false, msg: '追放できない' };
     if (b.id === 'oda_nobunaga') return { ok: false, msg: '織田信長を追放することはできない' };
@@ -616,5 +626,5 @@ const Game = (() => {
     return { year: state.year, season: state.season, lines, acts: state.log || [], events, delta, newYear, result, pending: state.pending.splice(0) };
   }
 
-  return { SEASONS, DOMESTIC, CMD_BY_ID, state, init, ownerOf, ownedBy, vassals, canAct, idleCount, totals, affordable, preview, doCommand, exportState, importState, DIFF, transfer, ST5, relOf, pactOf, heldBy, roninNear, recruitChanceRonin, recruitRonin, foesNear, pullChance, plotChance, poach, reward, appoint, dismiss, gift, allyChance, ally, marry, breakPact, surrenderChance, surrender, sakaiRice, sakaiItem, itemBuyPrice, itemSellPrice, teaParty, captivesOf, recruitChance, recruitCaptive, releaseCaptive, executeCaptive, protectedB, endTurn, aiMilitary, result: gameResult, fmt, draft, train, buy, march, launch, startBattle, finishBattle, SIZES, troopCap, heishuAllowed, sumTb };
+  return { SEASONS, DOMESTIC, CMD_BY_ID, state, init, ownerOf, ownedBy, vassals, canAct, idleCount, totals, affordable, preview, doCommand, exportState, importState, DIFF, transfer, ST5, relOf, pactOf, heldBy, roninNear, recruitChanceRonin, recruitRonin, foesNear, pullChance, plotChance, poach, reward, appoint, relocate, dismiss, gift, allyChance, ally, marry, breakPact, surrenderChance, surrender, sakaiRice, sakaiItem, itemBuyPrice, itemSellPrice, teaParty, captivesOf, recruitChance, recruitCaptive, releaseCaptive, executeCaptive, protectedB, endTurn, aiMilitary, result: gameResult, fmt, draft, train, buy, march, launch, startBattle, finishBattle, SIZES, troopCap, heishuAllowed, sumTb };
 })();
