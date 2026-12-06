@@ -70,7 +70,7 @@ function monSvg(daimyo, size) {
 const TenkaMap = (() => {
   const el = id => document.getElementById(id);
   const svg = () => el('map');
-  const state = { owners: {}, selected: null, focusDaimyo: null, view: { cx: 0, cy: 0, s: 1 }, k: 1, mode3d: false, fitS: 1, size: { w: 1, h: 1 }, onSelect: null, effects: true };
+  const state = { owners: {}, selected: null, focusDaimyo: null, view: { cx: 0, cy: 0, s: 1 }, k: 1, mode3d: false, fitS: 1, size: { w: 1, h: 1 }, onSelect: null, effects: true, player: null };
   const refs = { prov: {}, mk: {}, lift: {}, wall: {}, mts: [] };
   const K3 = 0.62, ELEV_UNIT = 6; // 3D：地図を寝かせる比率／標高1あたりの高さ（画面上）
   const elevH = p => state.mode3d ? p.elev * ELEV_UNIT : 0;
@@ -199,10 +199,12 @@ const TenkaMap = (() => {
   function markInner(p) {
     const d = ownerOf(p.id);
     const castle = `<g class="castle-ic" transform="translate(0,16)"><path d="M-6,4L-4.6,-2H4.6L6,4Z" fill="#f2e9d2" stroke="#2a2118" stroke-width=".9"/><path d="M-6.5,-2L0,-7.2L6.5,-2Z" fill="#3a3a44" stroke="#2a2118" stroke-width=".9"/><path d="M-3.6,-2L0,-4.7L3.6,-2Z" fill="#f2e9d2" stroke="#2a2118" stroke-width=".7"/><path d="M-4,-4.7L0,-9L4,-4.7Z" fill="#3a3a44" stroke="#2a2118" stroke-width=".8"/></g>`;
-    const badge = d ? `<g class="badge" transform="translate(0,-10)">${monBadge(d.mon, d.color, 17)}</g>` : `<circle class="badge" cx="0" cy="-10" r="10" fill="#d8cfb4" stroke="#2a2118" stroke-width=".9" opacity=".8"/>`;
+    const mine = d && d.id === state.player;
+    const ring = mine ? `<circle class="mine-ring" cx="0" cy="-10" r="21.5" fill="none" stroke="#ffd36a" stroke-width="3.4"/><circle cx="0" cy="-10" r="19.4" fill="none" stroke="#7a1a0c" stroke-width="1.2"/>` : '';
+    const badge = d ? `${ring}<g class="badge" transform="translate(0,-10)">${monBadge(d.mon, d.color, 17)}</g>` : `<circle class="badge" cx="0" cy="-10" r="10" fill="#d8cfb4" stroke="#2a2118" stroke-width=".9" opacity=".8"/>`;
     let flag = '';
     if (d && d.capital === p.id) flag = `<g class="flag" transform="translate(19,-32)"><path d="M0,0V32" stroke="#2a2118" stroke-width="1.6"/><path d="M.5,1H21.5V17H.5Z" fill="${d.color}" stroke="#2a2118" stroke-width="1"/><g transform="translate(11,9) scale(.68)">${monInner(d.mon, '#f6ecd0')}</g></g>`;
-    return `${flag}${castle}${badge}<text class="nm" y="33" font-size="12">${p.name}</text>`;
+    return `${flag}${castle}${badge}<text class="nm${mine ? ' mine' : ''}" y="33" font-size="12">${p.name}</text>`;
   }
 
   // ---- 見た目の更新 ----
@@ -211,6 +213,7 @@ const TenkaMap = (() => {
     paint(pid);
     refs.mk[pid].inner.innerHTML = markInner(p);
   }
+  function setPlayer(did) { state.player = did || null; PROVINCES.forEach(p => { refs.prov[p.id].classList.toggle('mine', !!did && state.owners[p.id] === did); repaint(p.id); }); requestUpdate(); }
   function setOwners(owners) { state.owners = Object.assign({}, owners); PROVINCES.forEach(p => repaint(p.id)); }
   function setOwner(pid, did) { state.owners[pid] = did; repaint(pid); }
 
@@ -332,5 +335,5 @@ const TenkaMap = (() => {
 
   function focusDaimyo(did) { state.focusDaimyo = did || null; PROVINCES.forEach(p => refs.prov[p.id].classList.toggle('dim', !!did && state.owners[p.id] !== did)); requestUpdate(); }
   function init(onSelect) { state.onSelect = onSelect; build(); bindInput(); fit(); }
-  return { init, set3D, setOwners, setOwner, select, focusOn, focusDaimyo, showArrow, fit, update, get state() { return state; } };
+  return { init, set3D, setPlayer, setOwners, setOwner, select, focusOn, focusDaimyo, showArrow, fit, update, get state() { return state; } };
 })();

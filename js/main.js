@@ -202,7 +202,7 @@
     $('selGo').onclick = () => startGame(pick);
   }
   function startGame(did) {
-    game.player = did;
+    game.player = did; TenkaMap.setPlayer(did);
     $('select').classList.add('hidden'); $('title').classList.add('hidden');
     $('app').classList.remove('hidden');
     requestAnimationFrame(() => {

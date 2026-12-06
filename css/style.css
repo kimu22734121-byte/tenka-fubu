@@ -244,3 +244,8 @@ body.noanim #seasonBanner { animation-duration: .6s; } body.noanim .sb-fall { di
 @media (orientation: landscape) and (max-height: 520px) { .sel-grid { grid-template-columns: repeat(4, 1fr); padding: 8px; gap: 8px; } .sel-card { padding: 6px; } .sel-detail { min-height: 0; padding-top: 6px; } .sel-head { padding-top: 6px; padding-bottom: 4px; } .sel-head b { font-size: 22px; } }
 
 .sel-sep { grid-column: 1 / -1; margin-top: 6px; padding-bottom: 4px; border-bottom: 1px solid rgba(201,162,74,.5); color: var(--gold2); font-size: 13px; letter-spacing: .2em; }
+
+/* 自軍の目印：金の縁と光る輪 */
+.prov.mine path.land { stroke: #ffd36a; stroke-width: 2.2; }
+.marks .mine-ring { filter: drop-shadow(0 0 4px rgba(255,211,106,.95)); }
+.marks text.nm.mine { fill: #7a1a0c; stroke: #ffe9a8; stroke-width: 3.4px; }
