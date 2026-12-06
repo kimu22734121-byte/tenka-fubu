@@ -47,8 +47,8 @@ document.write('<link rel="stylesheet" href="css/style.css?v=' + V + '">');
       <button class="fuda" id="cmdNaisei" type="button" disabled>内政</button>
       <button class="fuda" id="cmdMil" type="button" disabled>軍事</button>
       <button class="fuda" id="cmdJinji" type="button">人事</button>
-      <button class="fuda" type="button" disabled title="第5段階で追加">人事</button>
-      <button class="fuda" type="button" disabled title="第5段階で追加">外交</button>
+      <button class="fuda" id="cmdGaiko" type="button">外交</button>
+      <button class="fuda" id="cmdSakai" type="button">堺</button>
       <button class="fuda red" id="cmdEnd" type="button">ターン終了</button>
     </nav>
   </section>
@@ -94,7 +94,7 @@ document.write('<link rel="stylesheet" href="css/style.css?v=' + V + '">');
 </div>
 
 <script>
-['audio', 'data', 'busho', 'heishu', 'intro', 'battle', 'field', 'scene', 'field_ui', 'game', 'map', 'mil', 'main'].forEach(function (n) { document.write('<script src="js/' + n + '.js?v=' + V + '"><\/script>'); });
+['audio', 'data', 'chaki', 'busho', 'heishu', 'intro', 'battle', 'field', 'scene', 'field_ui', 'game', 'map', 'mil', 'jinji', 'main'].forEach(function (n) { document.write('<script src="js/' + n + '.js?v=' + V + '"><\/script>'); });
 </script>
 </body>
 </html>

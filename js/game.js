@@ -51,7 +51,7 @@ const Game = (() => {
   function init(scenario, player) {
     scenarioYear = scenario.year;
     state.year = scenario.year; state.season = 0; state.player = player || null; state.turn = 0; state.acted = new Set(); state.pending = [];
-    state.owners = {};
+    state.owners = {}; state.items = null;
     Object.entries(scenario.owners).forEach(([did, provs]) => provs.forEach(pid => state.owners[pid] = did));
     state.prov = {};
     PROVINCES.forEach(p => {
@@ -292,7 +292,7 @@ const Game = (() => {
       res.A.forEach(u => { to.tb[u.type] += u.n; to.food += Math.round(u.food * (u.n / Math.max(1, u.n0))); });
       syncTroops(to); to.goods = { '馬': 0, '鉄砲': 0 };
       res.A.forEach(u => { if (u.b.id && u.b.status === '仕官中') u.b.prov = toPid; });
-      state.owners[toPid] = did; rep.taken = true;
+      state.owners[toPid] = did; rep.taken = true; state.prov[toPid].lord = null; spoils(did, defDid, rep);
       from.morale = clamp(from.morale + 3, 0, 100);
       if (defDid) eliminate(defDid, toPid, rep);
     } else {
@@ -322,6 +322,7 @@ const Game = (() => {
     const me = state.player, from = state.prov[fromPid], fp = PROVINCE_BY_ID[fromPid];
     if (state.owners[fromPid] !== me) return { ok: false, msg: '自分の国ではない' };
     if (!fp.neighbors.includes(toPid) || state.owners[toPid] === me) return { ok: false, msg: 'そこへは出兵できない' };
+    if (state.owners[toPid] && pactOf(state.owners[toPid], me)) return { ok: false, msg: `${DAIMYO_BY_ID[state.owners[toPid]].name}家とは同盟している。攻めるには、まず外交で同盟を破棄する` };
     if (!list.length || list.length > 5) return { ok: false, msg: '部隊は1〜5つ' };
     const used = {}, ids = new Set(), units = []; let food = 0;
     for (const u of list) {
@@ -350,6 +351,7 @@ const Game = (() => {
       if (p.troops < 1500 || p.food < send * 0.6 + 300) return;
       pr.neighbors.forEach(nb => {
         if (state.owners[nb] === did) return;
+        if (state.owners[nb] && pactOf(state.owners[nb], did)) return;
         const q = state.prov[nb], def = q.troops * (1 + q.wall / 400);
         if (send > def * 1.4) cands.push({ from: pr.id, to: nb, ratio: send / def });
       });
@@ -373,6 +375,162 @@ const Game = (() => {
     if (rep.fallen) lines.push({ kind: 'news', text: `${rep.fallen}家が滅びた` });
   }
 
+
+  // ================= 第5段階：人事・忠誠と離反・外交・茶器家宝・堺の商人 =================
+  const ST5 = () => {
+    if (!state.items) {
+      state.items = {}; ITEMS.forEach(i => { state.items[i.id] = { owner: ownedBy(i.owner).length ? i.owner : 'market', holder: null }; });
+      state.rel = {}; state.pact = []; state.rice = 60; state.rewarded = new Set(); state.cnt = {}; state.teaDone = new Set();
+    }
+    return state;
+  };
+  const pairKey = (a, b) => [a, b].sort().join('|');
+  const relOf = (a, b) => (ST5().rel[pairKey(a, b)] || 0);
+  const relAdd = (a, b, v) => { const k = pairKey(a, b); state.rel[k] = clamp((state.rel[k] || 0) + v, -100, 100); };
+  const pactOf = (a, b) => ST5().pact.find(p => p.until > state.turn && pairKey(p.a, p.b) === pairKey(a, b));
+  const free = (b) => b && b.status === '仕官中' && b.daimyo === state.player && canAct(b);
+  const bProv = b => state.prov[b.prov];
+  const payFrom = (b, gold) => { const p = bProv(b); if (!p || p.gold < gold) return `金が足りない（${fmt(gold)}必要）`; p.gold -= gold; return null; };
+  const heldBy = did => ITEMS.filter(i => state.items[i.id].owner === did);
+  const joinPlayer = (t, prov, loy) => { t.status = '仕官中'; t.daimyo = state.player; t.prov = prov; t.loyalty = loy; t.orig = null; };
+  function s5err(cmd, bid) { const b = BUSHO.find(x => x.id === bid); if (!free(b)) return { e: { ok: false, msg: '命令できない武将' } }; const e = need(bProv(b), b); if (e) return { e: { ok: false, msg: e } }; return { b }; }
+
+  // 登用（浪人を家臣に）：浪人は担当の国か、その隣の国にいる者
+  function ronin(bid) {
+    ST5(); const me = state.player, near = new Set();
+    return BUSHO.filter(r => r.status === '浪人' && state.year - r.born >= 15 && state.year < r.died && PROVINCE_BY_ID[r.prov]);
+  }
+  function roninNear(b) { const here = PROVINCE_BY_ID[b.prov], ok = new Set([b.prov, ...here.neighbors]); return ronin().filter(r => ok.has(r.prov)); }
+  function recruitChanceRonin(b, r) { return clamp(0.35 + (b.mi - 50) / 90 + ({ '高': 0.1, '中': 0.05, '低': 0 }[r.ambition] || 0) - (r.tries || 0) * 0.1, 0.05, 0.92); }
+  function recruitRonin(bid, rid) {
+    const { b, e } = s5err('登用', bid); if (e) return e; const r = BUSHO.find(x => x.id === rid); if (!r || r.status !== '浪人') return { ok: false, msg: '登用できない' };
+    const pe = payFrom(b, 100); if (pe) return { ok: false, msg: pe }; state.acted.add(b.id);
+    if (Math.random() < recruitChanceRonin(b, r)) { joinPlayer(r, b.prov, 60); return { ok: true, msg: `${b.name}の説得で、浪人の${r.name}が家臣になった！（金 −100）` }; }
+    r.tries = (r.tries || 0) + 1; return { ok: false, msg: `${r.name}は仕官を断った（金 −100）` };
+  }
+  // 他家の武将：引き抜き・調略の相手（担当の国と隣の国にいる、他の大名の家臣）
+  function foesNear(b) { const here = PROVINCE_BY_ID[b.prov], ok = new Set([b.prov, ...here.neighbors]); return BUSHO.filter(t => t.status === '仕官中' && t.daimyo && t.daimyo !== state.player && ok.has(t.prov) && !pactOf(t.daimyo, state.player)); }
+  const pullChance = (b, t) => clamp((b.mi - 40) / 120 + (65 - t.loyalty) / 90 + ({ '高': 0.08, '中': 0.03, '低': 0 }[t.ambition] || 0), 0.03, 0.85);
+  const plotChance = (b, t) => clamp((b.chi - 50) / 120 + (70 - t.loyalty) / 100 + ({ '高': 0.1, '中': 0.04, '低': 0 }[t.ambition] || 0) - 0.05, 0.03, 0.8);
+  function poach(kind, bid, tid) {
+    const { b, e } = s5err(kind, bid); if (e) return e; const t = BUSHO.find(x => x.id === tid); if (!t || t.status !== '仕官中' || t.daimyo === state.player) return { ok: false, msg: '相手が違う' };
+    if (t.id === 'oda_nobunaga') return { ok: false, msg: `${t.name}は、金や言葉では動かない` };
+    const cost = kind === 'pull' ? 300 : 400, ch = kind === 'pull' ? pullChance(b, t) : plotChance(b, t), pe = payFrom(b, cost); if (pe) return { ok: false, msg: pe };
+    state.acted.add(b.id); const old = t.daimyo, on = DAIMYO_BY_ID[old].name;
+    if (Math.random() < ch) { joinPlayer(t, b.prov, kind === 'pull' ? 60 : 50); relAdd(old, state.player, -10); return { ok: true, msg: `${t.name}が${on}家を去り、わが家臣になった！（金 −${cost}）` }; }
+    relAdd(old, state.player, kind === 'pull' ? -5 : -10); return { ok: false, msg: `${t.name}は応じなかった（金 −${cost}）。${on}家との仲が悪くなった` };
+  }
+  // 褒美：金か茶器・家宝で忠誠を上げる（1人1季節に1回）
+  function reward(bid, what) {
+    ST5(); const b = BUSHO.find(x => x.id === bid); if (!b || b.status !== '仕官中' || b.daimyo !== state.player) return { ok: false, msg: '与えられない' };
+    if (state.rewarded.has(b.id)) return { ok: false, msg: `${b.name}には、この季節すでに褒美を与えた` };
+    let up;
+    if (what === 'gold') { const p = bProv(b); if (p.gold < 200) return { ok: false, msg: '金が足りない（200必要）' }; p.gold -= 200; up = 8; }
+    else { const it = state.items[what], d = ITEM_BY_ID[what]; if (!it || it.owner !== state.player) return { ok: false, msg: 'その品は持っていない' }; it.holder = b.id; up = clamp(Math.round(d.value / 100), 10, 30); }
+    b.loyalty = clamp(b.loyalty + up, 0, 100); state.rewarded.add(b.id);
+    return { ok: true, msg: `${b.name}に${what === 'gold' ? '金200' : ITEM_BY_ID[what].name}を与えた（忠誠 +${up} → ${b.loyalty}）` };
+  }
+  // 任命：国の城主
+  function appoint(pid, bid) {
+    ST5(); const b = BUSHO.find(x => x.id === bid), p = state.prov[pid]; if (!b || b.prov !== pid || b.status !== '仕官中' || b.daimyo !== state.player) return { ok: false, msg: '任命できない' };
+    p.lord = b.id; b.loyalty = clamp(b.loyalty + 5, 0, 100); return { ok: true, msg: `${b.name}を${PROVINCE_BY_ID[pid].name}の城主に任命した（忠誠 +5。政治が高いほど収入が増える）` };
+  }
+  function dismiss(bid) {
+    const b = BUSHO.find(x => x.id === bid); if (!b || b.status !== '仕官中' || b.daimyo !== state.player) return { ok: false, msg: '追放できない' };
+    if (b.id === 'oda_nobunaga') return { ok: false, msg: '織田信長を追放することはできない' };
+    const p = state.prov[b.prov]; if (p && p.lord === b.id) p.lord = null; b.status = '浪人'; b.daimyo = null; return { ok: true, msg: `${b.name}を追放した` };
+  }
+  // 外交
+  function gift(bid, did) {
+    const { b, e } = s5err('親善', bid); if (e) return e; const pe = payFrom(b, 300); if (pe) return { ok: false, msg: pe }; state.acted.add(b.id);
+    const v = 12 + Math.round(b.mi / 10); relAdd(state.player, did, v); return { ok: true, msg: `${DAIMYO_BY_ID[did].name}家へ贈り物をした（友好 +${v} → ${relOf(state.player, did)}、金 −300）` };
+  }
+  const allyChance = (b, did) => clamp(0.25 + relOf(state.player, did) / 140 + (b.mi - 50) / 220, 0.05, 0.9);
+  function ally(bid, did) {
+    const { b, e } = s5err('同盟', bid); if (e) return e; if (pactOf(did, state.player)) return { ok: false, msg: 'すでに同盟している' };
+    if (relOf(state.player, did) < 25) return { ok: false, msg: `友好が足りない（25以上が必要・いま ${relOf(state.player, did)}）。まず親善を` };
+    const pe = payFrom(b, 200); if (pe) return { ok: false, msg: pe }; state.acted.add(b.id);
+    if (Math.random() < allyChance(b, did)) { state.pact.push({ a: state.player, b: did, until: state.turn + 12, marry: false }); return { ok: true, msg: `${DAIMYO_BY_ID[did].name}家と同盟を結んだ（3年間・金 −200）` }; }
+    relAdd(state.player, did, -5); return { ok: false, msg: `${DAIMYO_BY_ID[did].name}家は同盟を断ってきた（金 −200）` };
+  }
+  function marry(bid, did) {
+    const { b, e } = s5err('婚姻', bid); if (e) return e; const pt = pactOf(did, state.player); if (!pt) return { ok: false, msg: '同盟していないと婚姻はできない' }; if (pt.marry) return { ok: false, msg: 'すでに婚姻を結んでいる' };
+    const pe = payFrom(b, 500); if (pe) return { ok: false, msg: pe }; state.acted.add(b.id); pt.marry = true; pt.until += 12; relAdd(state.player, did, 30);
+    return { ok: true, msg: `${DAIMYO_BY_ID[did].name}家と婚姻を結び、同盟が強まった（さらに3年延長・金 −500）` };
+  }
+  function breakPact(did) {
+    const pt = pactOf(did, state.player); if (!pt) return { ok: false, msg: '同盟していない' }; pt.until = 0; relAdd(state.player, did, -50);
+    return { ok: true, msg: `${DAIMYO_BY_ID[did].name}家との同盟を破棄した（友好 −50）` };
+  }
+  // 降伏勧告：担当の国の兵が、隣の国の兵よりずっと多いと成功しやすい
+  function surrenderChance(b, toPid) { const my = bProv(b), q = state.prov[toPid]; const ratio = my.troops / Math.max(1, q.troops * (1 + q.wall / 400)); return clamp((ratio - 1.2) * 0.3 + (b.mi - 50) / 200 - (q.loyalty - 50) / 300, 0.02, 0.75); }
+  function surrender(bid, toPid) {
+    const { b, e } = s5err('降伏勧告', bid); if (e) return e; const fp = PROVINCE_BY_ID[b.prov]; const od = state.owners[toPid];
+    if (!fp.neighbors.includes(toPid) || !od || od === state.player) return { ok: false, msg: '降伏をすすめられない国' };
+    if (pactOf(od, state.player)) return { ok: false, msg: '同盟国には勧告できない' };
+    const pe = payFrom(b, 100); if (pe) return { ok: false, msg: pe }; state.acted.add(b.id); const q = state.prov[toPid], tn = PROVINCE_BY_ID[toPid].name, dn = DAIMYO_BY_ID[od].name;
+    if (Math.random() < surrenderChance(b, toPid)) {
+      BUSHO.filter(x => x.status === '仕官中' && x.prov === toPid && x.daimyo === od).forEach(x => { const rep = { fled: [] }; if (Math.random() < 0.5) joinPlayer(x, toPid, 45); else flee(x, od, toPid, rep); });
+      state.owners[toPid] = state.player; q.loyalty = 45; q.lord = null; const rep2 = {}; if (!ownedBy(od).length) eliminate(od, toPid, rep2);
+      return { ok: true, msg: `${tn}の${dn}家は降伏した！ 戦わずして国を得た（金 −100）`, taken: toPid, fallen: rep2.fallen };
+    }
+    relAdd(od, state.player, -10); return { ok: false, msg: `${dn}家は降伏をはねつけた（金 −100）` };
+  }
+  // 堺の商人
+  const RICE_MULT = [1.25, 1.15, 0.75, 1.0]; // 春夏秋冬
+  function sakaiRice(pid, kind, n) {
+    ST5(); const p = state.prov[pid]; n = Math.floor(n); if (!(n > 0)) return { ok: false, msg: '数を入れてください' };
+    const cost = Math.ceil(n * state.rice / 100);
+    if (kind === 'buy') { if (p.gold < cost) return { ok: false, msg: `金が足りない（${fmt(cost)}必要）` }; p.gold -= cost; p.food += n; return { ok: true, msg: `兵糧${fmt(n)}を買った（金 −${fmt(cost)}）` }; }
+    if (p.food < n) return { ok: false, msg: '兵糧が足りない' }; const get = Math.floor(n * state.rice / 100 * 0.8); p.food -= n; p.gold += get; return { ok: true, msg: `兵糧${fmt(n)}を売った（金 +${fmt(get)}）` };
+  }
+  const itemBuyPrice = id => Math.round(ITEM_BY_ID[id].value * 1.1), itemSellPrice = id => Math.round(ITEM_BY_ID[id].value * 0.7);
+  function sakaiItem(pid, kind, id) {
+    ST5(); const p = state.prov[pid], it = state.items[id], d = ITEM_BY_ID[id];
+    if (kind === 'buy') { if (it.owner !== 'market') return { ok: false, msg: 'もう売り切れた' }; const c = itemBuyPrice(id); if (p.gold < c) return { ok: false, msg: `金が足りない（${fmt(c)}必要）` }; p.gold -= c; it.owner = state.player; it.holder = null; return { ok: true, msg: `${d.name}を買い入れた（金 −${fmt(c)}）` }; }
+    if (it.owner !== state.player) return { ok: false, msg: '持っていない' }; const g = itemSellPrice(id); p.gold += g; it.owner = 'market'; it.holder = null; return { ok: true, msg: `${d.name}を売った（金 +${fmt(g)}）` };
+  }
+  // 茶会：茶器を持っていれば開ける。その国の家臣みなの忠誠が上がり、主催者の魅力もわずかに上がる
+  function teaParty(bid) {
+    ST5(); const { b, e } = s5err('茶会', bid); if (e) return e; const best = ITEMS.filter(i => i.kind === '茶器' && state.items[i.id].owner === state.player).sort((x, y) => y.value - x.value)[0];
+    if (!best) return { ok: false, msg: '茶器がない。堺の商人から買おう' }; const pe = payFrom(b, 100); if (pe) return { ok: false, msg: pe }; state.acted.add(b.id);
+    const up = 3 + Math.floor(best.value / 1000), guests = vassals(b.prov).filter(x => x.id !== b.id); guests.forEach(x => { x.loyalty = clamp(x.loyalty + up, 0, 100); });
+    let mi = ''; if (!state.teaDone.has(b.id) && b.mi < 97 && !b.custom) { b.mi++; state.teaDone.add(b.id); mi = '、魅力 +1'; }
+    return { ok: true, msg: `${b.name}が${best.name}で茶会を開いた。家臣${guests.length}人の忠誠 +${up}${mi}（金 −100）` };
+  }
+  // 合戦のあと：負けた大名の蔵から茶器・家宝を奪う
+  function spoils(did, loser, rep) {
+    ST5(); if (!loser) return; const list = heldBy(loser); if (!list.length || Math.random() > 0.5) return;
+    const it = list[Math.floor(Math.random() * list.length)]; state.items[it.id].owner = did; state.items[it.id].holder = null; (rep.spoils = rep.spoils || []).push(it.name);
+  }
+  // 季節ごとの処理：同盟の期限、米価、忠誠と離反
+  function s5Tick(lines) {
+    ST5(); const me = state.player; state.pact = state.pact.filter(p => { if (p.until <= state.turn) { if (p.a === me || p.b === me) lines.push({ kind: 'news', text: `${DAIMYO_BY_ID[p.a === me ? p.b : p.a].name}家との同盟が期限を迎えた` }); return false; } return true; });
+    Object.keys(state.rel).forEach(k => { const v = state.rel[k]; state.rel[k] = v > 0 ? v - 1 : v < 0 ? v + 1 : 0; });
+    state.rice = Math.round(60 * RICE_MULT[state.season] * (0.9 + Math.random() * 0.2));
+    if (!me) { state.rewarded = new Set(); return; }
+    const nowCnt = ownedBy(me).length, lost = (state.cnt.me || nowCnt) > nowCnt; state.cnt.me = nowCnt;
+    BUSHO.filter(b => b.status === '仕官中' && b.daimyo === me).forEach(b => {
+      if (b.id === 'oda_nobunaga' || b.custom) return;
+      const p = state.prov[b.prov]; let d = 0;
+      if (p && p.lord === b.id) d += 1; if (lost) d -= 3; if (!state.rewarded.has(b.id) && Math.random() < 0.25) d -= 1; if (p && p.loyalty < 40) d -= 1;
+      if (b.loyalty > 85 && d >= 0) d = 0;
+      b.loyalty = clamp(b.loyalty + d, 0, 100);
+      if (b.loyalty < 40) {
+        const k = { '高': 1.6, '中': 1, '低': 0.35 }[b.ambition] || 1;
+        if (Math.random() < (40 - b.loyalty) / 100 * k) {
+          const hs = PROVINCE_BY_ID[b.prov].neighbors.map(n => state.owners[n]).filter(x => x && x !== me), to = hs.length && Math.random() < 0.6 ? hs[Math.floor(Math.random() * hs.length)] : null;
+          if (p && p.lord === b.id) p.lord = null;
+          if (to) { const np = nearestOwned(to, b.prov); b.daimyo = to; b.prov = np || b.prov; b.loyalty = 60; lines.push({ kind: 'event', text: `${b.name}が離反し、${DAIMYO_BY_ID[to].name}家に走った！` }); }
+          else { b.status = '浪人'; b.daimyo = null; lines.push({ kind: 'event', text: `${b.name}が主家を見限り、浪人となった！` }); }
+        } else if (b.loyalty < 45) lines.push({ kind: 'event', text: `${b.name}の忠誠が低い（${b.loyalty}）。褒美を与えないと離反するかもしれない` });
+      }
+    });
+    // 城主の働き
+    PROVINCES.forEach(pr => { if (state.owners[pr.id] !== me) return; const q = state.prov[pr.id], l = q.lord && BUSHO.find(x => x.id === q.lord); if (!l || l.status !== '仕官中' || l.prov !== pr.id) { q.lord = null; return; } q.gold += Math.max(0, Math.round(q.koku / 10000 * 4 * (l.sei - 50) / 50)); q.loyalty = clamp(q.loyalty + 1, 0, 100); });
+    state.rewarded = new Set();
+  }
+
   const gameResult = () => { const left = state.player ? ownedBy(state.player).length : 1; return left === 0 ? 'lose' : left === PROVINCES.length ? 'win' : null; };
   // ターン終了。報告 { year, season, lines, delta, newYear } を返す
   function endTurn() {
@@ -390,10 +548,10 @@ const Game = (() => {
         if (state.year - b.born >= 55 && Math.random() < 0.5) { b.lead = Math.max(1, b.lead - 1); if (Math.random() < 0.6) b.bu = Math.max(1, b.bu - 1); }
       });
     }
-    const delta = seasonTick(lines); // 新しい季節に入ったときの収入・収穫・災害・寿命
+    const delta = seasonTick(lines); s5Tick(lines); // 新しい季節に入ったときの収入・収穫・災害・寿命
     const result = gameResult();
     return { year: state.year, season: state.season, lines, delta, newYear, result, pending: state.pending.splice(0) };
   }
 
-  return { SEASONS, DOMESTIC, CMD_BY_ID, state, init, ownerOf, ownedBy, vassals, canAct, idleCount, totals, affordable, preview, doCommand, transfer, captivesOf, recruitChance, recruitCaptive, releaseCaptive, executeCaptive, protectedB, endTurn, aiMilitary, result: gameResult, fmt, draft, train, buy, march, launch, startBattle, finishBattle, SIZES, troopCap, heishuAllowed, sumTb };
+  return { SEASONS, DOMESTIC, CMD_BY_ID, state, init, ownerOf, ownedBy, vassals, canAct, idleCount, totals, affordable, preview, doCommand, transfer, ST5, relOf, pactOf, heldBy, roninNear, recruitChanceRonin, recruitRonin, foesNear, pullChance, plotChance, poach, reward, appoint, dismiss, gift, allyChance, ally, marry, breakPact, surrenderChance, surrender, sakaiRice, sakaiItem, itemBuyPrice, itemSellPrice, teaParty, captivesOf, recruitChance, recruitCaptive, releaseCaptive, executeCaptive, protectedB, endTurn, aiMilitary, result: gameResult, fmt, draft, train, buy, march, launch, startBattle, finishBattle, SIZES, troopCap, heishuAllowed, sumTb };
 })();

@@ -100,7 +100,7 @@
 
   // ---------- 人事（捕虜の登用・解放・処断） ----------
   let jMsg = null;
-  function openJinji(msg) {
+  function openCaptives(msg) {
     if (msg !== undefined) jMsg = msg;
     const caps = Game.captivesOf(game.player), mineLost = BUSHO.filter(b => b.status === '捕虜' && b.orig === game.player);
     const html = `${jMsg ? `<div class="res${jMsg.ok ? '' : ' ng'}">${esc(jMsg.msg)}</div>` : ''}
@@ -110,13 +110,13 @@
         <div class="cap-i">忠誠 ${b.loyalty}・野望 ${esc(b.ambition)}・登用に応じる見込み <b>${pc}%</b>${b.tries ? `（断られた ${b.tries}回）` : ''}</div>
         <div class="cap-b"><button class="fuda red" data-j="rec|${b.id}" type="button">登用</button><button class="fuda" data-j="rel|${b.id}" type="button">解放</button><button class="fuda" data-j="exe|${b.id}" type="button" ${prot ? 'disabled' : ''}>処断</button></div></div>`; }).join('') : '<div class="note">いまは、とらえている武将はいない。合戦で敵将を生け捕りにすると、ここで登用・解放・処断を選べる。</div>'}
       ${mineLost.length ? `<div class="sec">敵にとらわれた味方</div><div class="note">${mineLost.map(b => esc(b.name) + '（' + esc(DAIMYO_BY_ID[b.daimyo].name) + '家）').join('、')}<br>あとの段階で身代金・交換ができるようになります。敵の判断で、解放・登用・処刑のどれかになります。</div>` : ''}
-      <div class="dlg-btns"><button class="fuda" id="jClose" type="button">とじる</button></div>`;
+      <div class="dlg-btns"><button class="fuda" id="jBack" type="button">人事にもどる</button><button class="fuda" id="jClose" type="button">とじる</button></div>`;
     const body = showSheet('人事', '捕虜の扱い', html, true);
-    body.querySelector('#jClose').onclick = closeSheet;
+    body.querySelector('#jClose').onclick = closeSheet; body.querySelector('#jBack').onclick = () => JinjiUI.open();
     body.querySelectorAll('[data-j]').forEach(b => b.onclick = () => {
       const [k, id] = b.getAttribute('data-j').split('|'), bs = BUSHO.find(x => x.id === id), pc = Math.round(Game.recruitChance(bs, game.player) * 100);
       const rows = { rec: [['武将', bs.name], ['登用に応じる見込み', pc + '%'], ['失敗すると', '次はさらに応じにくくなる']], rel: [['武将', bs.name], ['解放すると', `${bs.orig && DAIMYO_BY_ID[bs.orig] ? DAIMYO_BY_ID[bs.orig].name + '家へ帰る' : '浪人になる'}`]], exe: [['武将', bs.name], ['処断すると', 'この世を去る（元にもどせない）']] }[k];
-      confirmSheet({ rec: '登用', rel: '解放', exe: '処断' }[k], rows, { rec: '登用する', rel: '解放する', exe: '処断する' }[k], () => { const r = k === 'rec' ? Game.recruitCaptive(id) : k === 'rel' ? Game.releaseCaptive(id) : Game.executeCaptive(id); refresh(); openJinji(r); }, () => openJinji());
+      confirmSheet({ rec: '登用', rel: '解放', exe: '処断' }[k], rows, { rec: '登用する', rel: '解放する', exe: '処断する' }[k], () => { const r = k === 'rec' ? Game.recruitCaptive(id) : k === 'rel' ? Game.releaseCaptive(id) : Game.executeCaptive(id); refresh(); openCaptives(r); }, () => openCaptives());
     });
   }
   // ---------- 確認ダイアログ（費用を見せてから実行） ----------
@@ -227,10 +227,11 @@
        <div class="sec">攻め手（${esc(aN)}）　失った兵 ${fmt(r.aLost)}</div><table class="btab"><tr><th>大将</th><th>兵種</th><th>出陣</th><th>残り</th></tr>${r.a.map(unitLine).join('')}</table>
        <div class="sec">守り手（${esc(dN)}）　失った兵 ${fmt(r.dLost)}</div><table class="btab"><tr><th>大将</th><th>兵種</th><th>出陣</th><th>残り</th></tr>${r.d.map(unitLine).join('')}</table>
        ${r.dead.length ? `<div class="note">討死：${esc(r.dead.join('、'))}</div>` : ''}${r.captured.length ? `<div class="note">捕虜になった：${esc(r.captured.join('、'))}<br><button class="fuda" id="dlgJinji" type="button" style="margin-top:6px">人事で登用・解放・処断を選ぶ</button></div>` : ''}${r.fled.length ? `<div class="note">落ちのびた：${esc(r.fled.join('、'))}</div>` : ''}
+       ${r.spoils && r.spoils.length ? `<div class="res">戦利品：${esc(r.spoils.join('、'))}を手に入れた</div>` : ''}
        ${r.fallen ? `<div class="res ng">${esc(r.fallen)}家は滅びた。</div>` : ''}
        <div class="dlg-btns"><button class="fuda" id="dlgOk" type="button">${back ? 'もどる' : 'よし'}</button></div>`, true);
     body.querySelector('#dlgOk').onclick = back || (() => { closeSheet(); checkEnd(Game.result()); });
-    const dj = body.querySelector('#dlgJinji'); if (dj) dj.onclick = () => { jMsg = null; openJinji(null); };
+    const dj = body.querySelector('#dlgJinji'); if (dj) dj.onclick = () => { jMsg = null; openCaptives(null); };
   }
   // 出兵：矢印を出してから結果を見せる
   function battleDone(from, to, rep) {
@@ -319,6 +320,7 @@
     $('select').classList.remove('hidden');
   }
 
+  JinjiUI.init({ Game, game, esc, showSheet, closeSheet, refresh, confirm: confirmSheet, openCaptives });
   const mil = MilitaryUI.init({ Game, game, esc, confirm: confirmSheet, showSheet, closeSheet, refresh, battleDone, fieldBattle });
   FieldUI.init();
   TenkaMap.init(pid => renderPanel(pid));
@@ -332,7 +334,7 @@
   $('btnStart').onclick = toSelect; Sound.play('title');
   $('btnDaimyo').onclick = openDaimyoList;
   $('btnCloseSheet').onclick = closeSheet;
-  $('cmdNaisei').onclick = openNaisei; $('cmdJinji').onclick = () => openJinji(null);
+  $('cmdNaisei').onclick = openNaisei; $('cmdJinji').onclick = () => JinjiUI.open(); $('cmdGaiko').onclick = () => JinjiUI.gaiko(); $('cmdSakai').onclick = () => JinjiUI.sakai(curPid);
   $('cmdMil').onclick = () => curPid && mil.open(curPid);
   $('cmdEnd').onclick = endTurnFlow;
   $('overlay').onclick = e => { if (e.target === $('overlay')) closeSheet(); };

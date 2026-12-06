@@ -386,3 +386,12 @@ body.noanim #seasonBanner { animation-duration: .6s; } body.noanim .sb-fall { di
 .cap-i { font-size: 13px; margin: 4px 0; } .cap-i b { color: #9a2a14; font-size: 16px; }
 .cap-b { display: flex; gap: 8px; margin-top: 6px; } .cap-b .fuda { flex: 1; }
 .cap .abl { display: flex; gap: 14px; margin: 4px 0; } .cap .abl div { display: flex; flex-direction: column; align-items: center; font-size: 12px; }
+
+/* 人事・外交・堺 */
+.tabs { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0 8px; }
+.tab { padding: 7px 11px; font-size: 14px; border: 1px solid #8a6a3a; background: #f3e6c6; color: #3a2a14; border-radius: 4px; cursor: pointer; font-family: inherit; }
+.tab.on { background: #7a2a14; color: #fff3d0; border-color: #4a1408; }
+.prow { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 2px; border-bottom: 1px dotted rgba(90,60,30,.35); }
+.prow .pa { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; } .prow .pa .fuda { padding: 6px 10px; font-size: 14px; }
+.mini { font-size: 12px; opacity: .85; } .warn { color: #c0281a; } .ok { color: #2f6a2a; }
+.sel { padding: 6px; font-size: 14px; border: 1px solid #8a6a3a; border-radius: 4px; background: #fffaf0; color: #3a2a14; max-width: 9em; }
