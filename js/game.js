@@ -31,7 +31,7 @@ const Game = (() => {
     chikujo: (p, pw, r) => { const v = Math.min(100 - p.wall, Math.round((3 + pw / 100 * 8) * r)); return { key: 'wall', v, text: v > 0 ? `城壁 +${v}` : '城壁は最高' }; },
   };
 
-  const state = { year: 0, season: 0, player: null, owners: {}, prov: {}, acted: new Set(), turn: 0 };
+  const state = { year: 0, season: 0, player: null, owners: {}, prov: {}, acted: new Set(), turn: 0, pending: [] };
 
   const sumTb = tb => Object.values(tb).reduce((s, n) => s + n, 0);
   const syncTroops = p => { p.troops = sumTb(p.tb); };
@@ -50,7 +50,7 @@ const Game = (() => {
 
   function init(scenario, player) {
     scenarioYear = scenario.year;
-    state.year = scenario.year; state.season = 0; state.player = player || null; state.turn = 0; state.acted = new Set();
+    state.year = scenario.year; state.season = 0; state.player = player || null; state.turn = 0; state.acted = new Set(); state.pending = [];
     state.owners = {};
     Object.entries(scenario.owners).forEach(([did, provs]) => provs.forEach(pid => state.owners[pid] = did));
     state.prov = {};
@@ -213,46 +213,53 @@ const Game = (() => {
     if (to) { b.prov = to; rep.fled.push(b.name); } else { b.status = '浪人'; b.daimyo = null; }
   }
 
-  // 出兵して合戦（自動計算）。units=[{b(武将),type,n}]、攻める側 did
-  function launch(did, fromPid, toPid, units) {
+  // 出兵の準備：兵と兵糧を国から出し、合戦の情報(ctx)を作る
+  function startBattle(did, fromPid, toPid, units) {
     const from = state.prov[fromPid], to = state.prov[toPid];
     const defDid = state.owners[toPid] || null;
-    // 出陣：兵と兵糧を国から出す
     units.forEach(u => { u.food = Math.round(u.n * 0.6); from.tb[u.type] -= u.n; from.food -= u.food; state.acted.add(u.b.id); });
     syncTroops(from);
     const dVass = defDid ? vassals(toPid) : [];
     const D = { units: Battle.formDefenders(to.tb, dVass), train: to.train, morale: to.morale };
-    const res = Battle.simulate({ units, train: from.train, morale: from.morale }, D, { wall: to.wall, coastal: PROVINCE_BY_ID[toPid].coastal });
-    const rep = { win: res.win, days: res.days, from: fromPid, to: toPid, attacker: did, defender: defDid, notes: res.notes.slice(), dead: [], captured: [], fled: [], taken: false,
+    return { did, fromPid, toPid, defDid, dVass, units, A: { units, train: from.train, morale: from.morale, did }, D: Object.assign(D, { did: defDid }),
+      wall: to.wall, coastal: PROVINCE_BY_ID[toPid].coastal, pr: PROVINCE_BY_ID[toPid] };
+  }
+  // 合戦の結果を反映して報告を作る
+  function finishBattle(ctx, res) {
+    const { did, fromPid, toPid, defDid, dVass } = ctx;
+    const from = state.prov[fromPid], to = state.prov[toPid];
+    const rep = { win: res.win, days: res.days, from: fromPid, to: toPid, attacker: did, defender: defDid, notes: res.notes.slice(), dead: [], captured: [], fled: [], taken: false, retreat: !!res.retreat,
       a: res.A.map(u => ({ name: u.b.name, type: u.type, n0: u.n0, n: u.n })), d: res.D.map(u => ({ name: u.b.name, type: u.type, n0: u.n0, n: u.n })) };
     rep.aLost = res.A.reduce((s, u) => s + u.n0 - u.n, 0); rep.dLost = res.D.reduce((s, u) => s + u.n0 - u.n, 0);
-    const aLeft = res.A.reduce((s, u) => s + u.n, 0);
     // 攻め手の武将
-    res.A.forEach(u => { if (!u.b.id) return; applyFate(u.b, Battle.fate(u.b, !res.win), defDid, fromPid, rep); });
+    res.A.forEach(u => { if (!u.b.id) return; applyFate(u.b, res.retreat ? 'ok' : (u.fate || Battle.fate(u.b, !res.win)), defDid, fromPid, rep); });
     if (res.win) {
-      // 守りの武将
       const inBattle = new Set(res.D.map(u => u.b.id));
-      res.D.forEach(u => { if (u.b.id) { const f = Battle.fate(u.b, true); if (f === 'ok') flee(u.b, defDid, toPid, rep); else applyFate(u.b, f, did, toPid, rep); } });
-      dVass.filter(b => !inBattle.has(b.id)).forEach(b => { if (Math.random() < 0.3) applyFate(b, 'captive', did, toPid, rep); else flee(b, defDid, toPid, rep); });
-      // 国を取る
+      res.D.forEach(u => { if (u.b.id) { const f = u.fate || Battle.fate(u.b, true); if (f === 'ok') flee(u.b, defDid, toPid, rep); else applyFate(u.b, f, did, toPid, rep); } });
+      dVass.filter(b => !inBattle.has(b.id) && b.status === '仕官中').forEach(b => { if (Math.random() < 0.3) applyFate(b, 'captive', did, toPid, rep); else flee(b, defDid, toPid, rep); });
       to.koku = Math.round(to.koku * 0.9); to.gold = Math.round(to.gold * 0.5); to.food = Math.round(to.food * 0.5);
       to.comm = Math.round(to.comm * 0.7); to.loyalty = 35; to.wall = Math.max(10, Math.round(res.wall * 0.5)); to.train = from.train; to.morale = 50;
       to.tb = { '足軽': 0, '槍足軽': 0, '弓足軽': 0, '騎馬': 0, '鉄砲': 0, '水軍': 0 };
-      res.A.forEach(u => { to.tb[u.type] += u.n; to.food += u.alive || u.routed ? Math.round(u.food * (u.n / Math.max(1, u.n0))) : 0; });
+      res.A.forEach(u => { to.tb[u.type] += u.n; to.food += Math.round(u.food * (u.n / Math.max(1, u.n0))); });
       syncTroops(to); to.goods = { '馬': 0, '鉄砲': 0 };
       res.A.forEach(u => { if (u.b.id && u.b.status === '仕官中') u.b.prov = toPid; });
       state.owners[toPid] = did; rep.taken = true;
       from.morale = clamp(from.morale + 3, 0, 100);
       if (defDid) eliminate(defDid, toPid, rep);
     } else {
-      // 退却：生き残りは国に戻る
-      res.A.forEach(u => { from.tb[u.type] += u.n; from.food += Math.round(u.food * (u.n / Math.max(1, u.n0))); });
+      const k = res.retreat ? 0.92 : 1; // 退却のときは追撃で少し減る
+      res.A.forEach(u => { const n = Math.round(u.n * k); rep.aLost += u.n - n; from.tb[u.type] += n; from.food += Math.round(u.food * (u.n / Math.max(1, u.n0))); });
       syncTroops(from); from.morale = clamp(from.morale - 8, 0, 100);
-      const ratio = res.D.reduce((s, u) => s + u.n0, 0) ? res.D.reduce((s, u) => s + u.n, 0) / res.D.reduce((s, u) => s + u.n0, 0) : 1;
-      scaleTb(to, ratio); to.morale = clamp(to.morale + 5, 0, 100); to.wall = Math.max(5, res.wall);
+      const t0 = res.D.reduce((s, u) => s + u.n0, 0), t1 = res.D.reduce((s, u) => s + u.n, 0);
+      scaleTb(to, t0 ? t1 / t0 : 1); to.morale = clamp(to.morale + 5, 0, 100); to.wall = Math.max(5, res.wall);
     }
-    rep.aLeft = aLeft;
     return rep;
+  }
+  // 自動計算で決着（すばやく）
+  function launch(did, fromPid, toPid, units) {
+    const ctx = startBattle(did, fromPid, toPid, units);
+    const res = Battle.simulate({ units: ctx.A.units, train: ctx.A.train, morale: ctx.A.morale }, ctx.D, { wall: ctx.wall, coastal: ctx.coastal });
+    return finishBattle(ctx, res);
   }
   // 領国を失った大名の後始末
   function eliminate(did, lostPid, rep) {
@@ -262,7 +269,7 @@ const Game = (() => {
     BUSHO.forEach(b => { if (b.daimyo === did && b.status === '仕官中') { b.status = '浪人'; b.daimyo = null; } });
   }
   // プレイヤー用の出兵。list=[{bid,type,n}]
-  function march(fromPid, toPid, list) {
+  function march(fromPid, toPid, list, manual) {
     const me = state.player, from = state.prov[fromPid], fp = PROVINCE_BY_ID[fromPid];
     if (state.owners[fromPid] !== me) return { ok: false, msg: '自分の国ではない' };
     if (!fp.neighbors.includes(toPid) || state.owners[toPid] === me) return { ok: false, msg: 'そこへは出兵できない' };
@@ -275,6 +282,7 @@ const Game = (() => {
       food += Math.round(u.n * 0.6); units.push({ b, type: u.type, n: u.n });
     }
     if (food > from.food) return { ok: false, msg: `兵糧が足りない（${fmt(food)}必要）` };
+    if (manual) return { ok: true, ctx: startBattle(me, fromPid, toPid, units) };
     return { ok: true, rep: launch(me, fromPid, toPid, units) };
   }
 
@@ -305,6 +313,10 @@ const Game = (() => {
     const k = Math.min(cmds.length, types.length), units = types.slice(0, k).map(([t, n], i) => ({ b: cmds[i], type: t, n: Math.floor(n * 0.75) })).filter(u => u.n > 0);
     types.slice(k).forEach(([t, n]) => { if (units[0]) units[0].n += 0; }); // 余りの兵種は国に残す
     if (!units.length) return;
+    if (state.owners[c.to] && state.owners[c.to] === state.player) { // 攻められたのがプレイヤー：戦場で迎え撃つ
+      const ctx = startBattle(did, c.from, c.to, units); ctx.playerSide = 'D'; state.pending.push(ctx);
+      lines.push({ kind: 'battle', text: `${DAIMYO_BY_ID[did].name}家が${c.to}に攻め込んできた！` }); return;
+    }
     const rep = launch(did, c.from, c.to, units);
     const me = state.player, a = DAIMYO_BY_ID[did], dn = rep.defender ? DAIMYO_BY_ID[rep.defender].name + '家の' : '', tn = c.to;
     if (rep.attacker === me || rep.defender === me) lines.push({ kind: 'battle', text: `${a.name}家が${dn}${tn}に攻め込んだ。${rep.win ? '国を奪われた！' : '追い返した！'}`, rep });
@@ -330,8 +342,8 @@ const Game = (() => {
     }
     const delta = seasonTick(lines); // 新しい季節に入ったときの収入・収穫・災害・寿命
     const result = gameResult();
-    return { year: state.year, season: state.season, lines, delta, newYear, result };
+    return { year: state.year, season: state.season, lines, delta, newYear, result, pending: state.pending.splice(0) };
   }
 
-  return { SEASONS, DOMESTIC, CMD_BY_ID, state, init, ownerOf, ownedBy, vassals, canAct, idleCount, totals, affordable, preview, doCommand, endTurn, aiMilitary, result: gameResult, fmt, draft, train, buy, march, launch, SIZES, troopCap, heishuAllowed, sumTb };
+  return { SEASONS, DOMESTIC, CMD_BY_ID, state, init, ownerOf, ownedBy, vassals, canAct, idleCount, totals, affordable, preview, doCommand, endTurn, aiMilitary, result: gameResult, fmt, draft, train, buy, march, launch, startBattle, finishBattle, SIZES, troopCap, heishuAllowed, sumTb };
 })();

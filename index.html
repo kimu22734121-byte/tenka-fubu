@@ -59,7 +59,7 @@ document.write('<link rel="stylesheet" href="css/style.css?v=' + V + '">');
     <div class="title-line"></div>
     <p class="title-desc">六十余州に覇を競え。</p>
     <button class="fuda big" id="btnStart" type="button">天下を目指す</button>
-    <p class="title-note">第3段階：兵種・軍事・出兵</p>
+    <p class="title-note">第4段階：戦場での合戦</p>
   </div>
 </section>
 
@@ -71,6 +71,18 @@ document.write('<link rel="stylesheet" href="css/style.css?v=' + V + '">');
 
 <div id="seasonBanner" class="hidden"><div class="sb-fall" id="sbFall"></div><div class="sb-scroll"><small id="sbEra"></small><b id="sbText"></b></div></div>
 
+<section id="battle" class="hidden">
+  <header class="bt-top">
+    <div class="bt-title"><b id="btPlace"></b><small id="btSides"></small></div>
+    <div class="bt-day"><b id="btDay">第1日</b><small>／十日</small></div>
+    <div class="bt-weather sun" id="btWeather">☀ 晴</div><div class="bt-phase" id="btPhase"></div>
+    <div class="bt-btns"><button class="fuda small" id="btAuto" type="button">おまかせ</button><button class="fuda small" id="btQuick" type="button">結果へ</button><button class="fuda small red" id="btRetreat" type="button">退却</button></div>
+  </header>
+  <div class="bt-main"><svg id="btSvg" xmlns="http://www.w3.org/2000/svg" aria-label="戦場"></svg><div id="btRain"></div><div id="btBanner"></div></div>
+  <aside class="bt-panel"><div id="btInfo"></div><div id="btActs"></div><div id="btLog"></div></aside>
+  <div id="btModal" class="hidden"></div>
+</section>
+
 <div id="overlay" class="hidden">
   <div class="sheet" role="dialog" aria-label="ダイアログ">
     <div class="sheet-head"><b id="sheetTitle">勢力一覧</b><span id="sheetNote">タップで領国を強調</span><button class="fuda small" id="btnCloseSheet" type="button">閉じる</button></div>
@@ -79,7 +91,7 @@ document.write('<link rel="stylesheet" href="css/style.css?v=' + V + '">');
 </div>
 
 <script>
-['data', 'busho', 'heishu', 'intro', 'battle', 'game', 'map', 'mil', 'main'].forEach(function (n) { document.write('<script src="js/' + n + '.js?v=' + V + '"><\/script>'); });
+['data', 'busho', 'heishu', 'intro', 'battle', 'field', 'field_ui', 'game', 'map', 'mil', 'main'].forEach(function (n) { document.write('<script src="js/' + n + '.js?v=' + V + '"><\/script>'); });
 </script>
 </body>
 </html>

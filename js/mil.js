@@ -112,7 +112,7 @@ const MilitaryUI = (() => {
       ${rows || '<div class="note">部隊がありません。「おまかせ編成」か「部隊を追加」を押してください。</div>'}
       <div class="dlg-btns" style="margin-top:8px"><button class="fuda small" id="uAdd" type="button" ${fr.length > st.units.length && st.units.length < 5 ? '' : 'disabled'}>部隊を追加</button><button class="fuda small" id="uAuto" type="button" ${fr.length ? '' : 'disabled'}>おまかせ編成</button></div>
       <div class="res" style="margin-top:10px">出兵 ${fmt(sendN)}人・兵糧 ${fmt(food)}（残り ${fmt(p.food)}）${rate ? `　戦力の目安：<b>${rate}</b>` : ''}</div>
-      <div class="dlg-btns"><button class="fuda red" id="uGo" type="button" ${st.to && sendN > 0 && food <= p.food ? '' : 'disabled'}>出陣！</button></div>`);
+      <div class="dlg-btns"><button class="fuda red" id="uGo" type="button" ${st.to && sendN > 0 && food <= p.food ? '' : 'disabled'}>出陣！（戦場で指揮）</button><button class="fuda" id="uQuick" type="button" ${st.to && sendN > 0 && food <= p.food ? '' : 'disabled'}>すばやく決着</button></div>`);
     $q(body, '[data-to]').forEach(b => b.onclick = () => { st.to = b.getAttribute('data-to'); st.msg = null; march(); });
     $q(body, '.urow').forEach(r => { const i = +r.getAttribute('data-i'); $q(r, 'select').forEach(s => s.onchange = () => {
       const f = s.getAttribute('data-f'), u = st.units[i]; if (f === 'n') u.n = +s.value; else { u[f] = s.value; if (f === 'type') u.n = Math.min(u.n, remain(i, u.type)); }
@@ -120,11 +120,14 @@ const MilitaryUI = (() => {
     $q(body, '[data-del]').forEach(b => b.onclick = () => { st.units.splice(+b.getAttribute('data-del'), 1); march(); });
     body.querySelector('#uAdd').onclick = () => { addUnit(); march(); };
     body.querySelector('#uAuto').onclick = () => { autoUnits(); march(); };
-    body.querySelector('#uGo').onclick = () => {
-      const r = G().march(st.pid, st.to, st.units.filter(u => u.n > 0).map(u => ({ bid: u.bid, type: u.type, n: u.n })));
+    const go = manual => {
+      const r = G().march(st.pid, st.to, st.units.filter(u => u.n > 0).map(u => ({ bid: u.bid, type: u.type, n: u.n })), manual);
       if (!r.ok) { st.msg = r.msg; march(); return; }
-      const to = st.to, from = st.pid; ui.closeSheet(); ui.battleDone(from, to, r.rep);
+      const to = st.to, from = st.pid; ui.closeSheet();
+      if (manual) { r.ctx.playerSide = 'A'; ui.fieldBattle(from, to, r.ctx); } else ui.battleDone(from, to, r.rep);
     };
+    body.querySelector('#uGo').onclick = () => go(true);
+    body.querySelector('#uQuick').onclick = () => go(false);
   }
   return { init };
 })();

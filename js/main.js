@@ -144,7 +144,7 @@
     busy = true; updateCmds();
     const rep = Game.endTurn();
     TenkaMap.setOwners(game.owners);
-    playSeason(rep).then(() => { busy = false; renderPanel(curPid); showReport(rep); });
+    playSeason(rep).then(() => rep.pending.length ? defendBattles(rep.pending, rep) : null).then(() => { busy = false; TenkaMap.setOwners(game.owners); renderPanel(curPid); showReport(rep); });
   }
   function playSeason(rep) {
     return new Promise(res => {
@@ -193,6 +193,32 @@
   function battleDone(from, to, rep) {
     TenkaMap.showArrow(from, to, 1400);
     setTimeout(() => { TenkaMap.setOwners(game.owners); refresh(); if (rep.taken) { TenkaMap.focusOn(to); TenkaMap.select(to); } showBattle(rep); }, 1500);
+  }
+  // 戦場で指揮する（攻め）
+  function fieldBattle(from, to, ctx) {
+    TenkaMap.showArrow(from, to, 1200);
+    setTimeout(() => runField(ctx).then(rep => { TenkaMap.setOwners(game.owners); refresh(); if (rep.taken) { TenkaMap.focusOn(to); TenkaMap.select(to); } showBattle(rep); }), 1300);
+  }
+  const runField = ctx => FieldUI.open(ctx).then(res => Game.finishBattle(ctx, res));
+  // 攻め込まれた（守り）。順に処理して、報告を返す
+  async function defendBattles(list, rep) {
+    for (const ctx of list) {
+      let r;
+      if (game.owners[ctx.toPid] !== game.player) { r = Game.finishBattle(ctx, Battle.simulate({ units: ctx.A.units, train: ctx.A.train, morale: ctx.A.morale }, ctx.D, { wall: ctx.wall, coastal: ctx.coastal })); }
+      else {
+        const a = DAIMYO_BY_ID[ctx.did];
+        const choice = await new Promise(res => { const body = showSheet('敵襲！', `${ctx.toPid}`, `<div class="vic lose" style="font-size:clamp(40px,12vw,64px)">敵襲</div><p style="text-align:center">${esc(a.name)}家の軍勢が、${ctx.toPid}に攻め寄せてきた！<br>兵 ${fmt(ctx.A.units.reduce((s, u) => s + u.n, 0))}人・大将 ${ctx.A.units.map(u => esc(u.b.name)).join('・')}</p>
+          <div class="dlg-btns"><button class="fuda red" id="dBattle" type="button">迎え撃つ（戦場で指揮）</button><button class="fuda" id="dQuick" type="button">すばやく決着</button></div>`, true);
+          body.querySelector('#dBattle').onclick = () => { closeSheet(); res('field'); }; body.querySelector('#dQuick').onclick = () => { closeSheet(); res('quick'); }; });
+        if (choice === 'field') r = await runField(ctx);
+        else r = Game.finishBattle(ctx, Battle.simulate({ units: ctx.A.units, train: ctx.A.train, morale: ctx.A.morale }, ctx.D, { wall: ctx.wall, coastal: ctx.coastal }));
+      }
+      TenkaMap.setOwners(game.owners);
+      const me = game.player, held = !r.win;
+      rep.lines.push({ kind: 'battle', text: `${DAIMYO_BY_ID[ctx.did].name}家との${ctx.toPid}の戦い：${r.defender === me ? (held ? '守りきった！' : '国を奪われた…') : ''}`, rep: r });
+      if (r.fallen && r.defender === me) rep.result = 'lose';
+    }
+    rep.result = Game.result();
   }
   function checkEnd(res) {
     if (!res) return;
@@ -249,7 +275,8 @@
     $('select').classList.remove('hidden');
   }
 
-  const mil = MilitaryUI.init({ Game, game, esc, showSheet, closeSheet, refresh, battleDone });
+  const mil = MilitaryUI.init({ Game, game, esc, showSheet, closeSheet, refresh, battleDone, fieldBattle });
+  FieldUI.init();
   TenkaMap.init(pid => renderPanel(pid));
   TenkaMap.setOwners(game.owners);
   // 2D／3D切り替え（設定は保存）
