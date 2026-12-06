@@ -130,10 +130,10 @@ const Field = (() => {
       check(b); return ev;
     }
     const m = matchOf(u.type, t.type), eff = m >= 1.3 ? 2 : m <= 0.75 ? 0 : 1;
-    let dmg = rating(b, u, t) * 0.07 * rnd(0.9, 1.1) * defMod(b, t) * flank(b, u, t);
+    let dmg = rating(b, u, t) * 0.125 * rnd(0.9, 1.1) * defMod(b, t) * flank(b, u, t);
     if (terr(b, t.r, t.c) === '城' && b.wall > 0) { dmg /= 1 + b.wall / 150; const w = Math.max(1, Math.round(dmg / 25)); b.wall = Math.max(0, b.wall - w); ev.push({ t: 'wall', amt: w }); }
     hurt(b, t, dmg, ev, eff);
-    if (t.alive && dist(u, t) <= rangeOf(t) && canShoot(b, t)) hurt(b, u, rating(b, t, u) * 0.07 * 0.5 * rnd(0.9, 1.1) * defMod(b, u), ev, 1); // 反撃
+    if (t.alive && dist(u, t) <= rangeOf(t) && canShoot(b, t)) hurt(b, u, rating(b, t, u) * 0.125 * 0.5 * rnd(0.9, 1.1) * defMod(b, u), ev, 1); // 反撃
     u.morale = clamp(u.morale + 1, 0, 100); check(b); return ev;
   }
 

@@ -359,3 +359,18 @@ body.noanim #seasonBanner { animation-duration: .6s; } body.noanim .sb-fall { di
 
 .numgo { display: inline-flex; gap: 4px; align-items: center; margin-left: 4px; }
 .numin { width: 5.5em; padding: 6px; font-size: 16px; border: 1px solid #8a6a3a; border-radius: 4px; background: #fffaf0; color: #3a2a14; }
+
+/* 合戦の場面 */
+#btSceneHost { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+#btScene { position: absolute; inset: 0; display: flex; flex-direction: column; background: #10100c; opacity: 0; transition: opacity .18s; pointer-events: auto; cursor: pointer; }
+#btScene.show { opacity: 1; }
+#btScene svg { flex: 1; min-height: 0; width: 100%; }
+.sc-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 10px; background: linear-gradient(#2a1a0c, #1a1008); color: #f3e6c6; font-size: 14px; border-bottom: 2px solid #8a6a3a; }
+.sc-head b { font-family: var(--brush); font-size: 17px; } .sc-head i { font-style: normal; font-size: 18px; font-weight: 700; margin-left: 4px; }
+.sc-a i { color: #ff9c85; } .sc-d i { color: #9fbcf2; } .sc-head .hit i { color: #fff; animation: scHit .4s 2; }
+.sc-vs { font-family: var(--brush); color: #ffd36a; letter-spacing: .2em; }
+@keyframes scHit { 50% { transform: scale(1.4); } }
+.sc-num { font-family: var(--brush); font-size: 34px; fill: #fff3d0; stroke: #7a1010; stroke-width: 1.4px; paint-order: stroke; }
+.sc-cap { position: absolute; left: 0; right: 0; bottom: 26px; text-align: center; font-family: var(--brush); font-size: 26px; color: #fff3d0; text-shadow: 0 0 10px #000, 2px 2px 0 #000; }
+.sc-cap.g { color: #ffd36a; } .sc-cap.b { color: #b9c0d0; }
+.sc-skip { position: absolute; right: 8px; bottom: 4px; font-size: 11px; color: rgba(255,255,255,.55); }

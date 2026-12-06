@@ -135,9 +135,15 @@ const FieldUI = (() => {
     if (kind === 'ring') { const c = el('circle', { cx: z.x, cy: z.y, r: 10, class: 'fx-ring' }, L.fx); setTimeout(() => c.remove(), 900); }
   }
   async function playEvents(evs) {
-    for (const e of evs) {
+    for (let i = 0; i < evs.length; i++) {
+      const e = evs[i];
       if (e.t === 'move') { if (!quick) dust(e.from); renderUnits(); await sleep(quick ? 0 : 360); if (!quick) dust(e.to); }
-      else if (e.t === 'fx') { if (!quick) { fx(e.kind, e.unit, e.target); await sleep(e.kind === 'slash' ? 260 : e.kind === 'arrow' ? 280 : e.kind === 'shot' ? 230 : 160); } }
+      else if (e.t === 'fx') {
+        if (!quick && e.target && e.target.n !== undefined && (e.kind === 'slash' || e.kind === 'arrow' || e.kind === 'shot') && typeof BattleScene !== 'undefined') {
+          let dmg = 0, counter = 0, eff = 1;
+          for (let j = i + 1; j < evs.length && evs[j].t !== 'fx'; j++) if (evs[j].t === 'dmg') { if (evs[j].unit === e.target) { dmg += evs[j].amt; eff = evs[j].eff; } else if (evs[j].unit === e.unit) counter += evs[j].amt; }
+          await BattleScene.play({ a: e.unit, d: e.target, kind: e.kind, ter: Field.terr(b, e.target.r, e.target.c), rain: b.weather === '雨', eff, dmg, counter, aBefore: e.unit.n + counter, aAfter: e.unit.n, dBefore: e.target.n + dmg, dAfter: e.target.n }, $('btSceneHost'), auto);
+        } else if (!quick) { fx(e.kind, e.unit, e.target); await sleep(e.kind === 'slash' ? 260 : e.kind === 'arrow' ? 280 : e.kind === 'shot' ? 230 : 160); } }
       else if (e.t === 'dmg') { if (!quick) { shake(e.unit); pop(e.unit, `−${fmtN(e.amt)}`, 'dmg'); if (e.eff === 2) pop({ r: e.unit.r - 0.5, c: e.unit.c }, '効果は抜群！', 'eff'); if (e.eff === 0) pop({ r: e.unit.r - 0.5, c: e.unit.c }, 'いまひとつ…', 'weak'); } renderUnits(); if (!quick) await sleep(420); }
       else if (e.t === 'rout') { if (!quick) { pop(e.unit, e.unit.n > 0 ? '敗走！' : '壊滅！', 'eff'); for (let i = 0; i < 4; i++) dust({ r: e.unit.r, c: e.unit.c + (i - 1.5) * 0.25 }); } renderUnits(); log(`${e.unit.b.name}の隊が${e.unit.n > 0 ? '敗走した' : '壊滅した'}`); if (!quick) await sleep(420); }
       else if (e.t === 'wall') { if (!quick) { pop(b.castle, `城壁 −${e.amt}`, 'dmg'); const w = L.wall; WA(w, [{ transform: 'translateX(0)' }, { transform: 'translateX(3px)' }, { transform: 'translateX(-3px)' }, { transform: 'translateX(0)' }], { duration: 260 }); } wallBadge(); if (!quick) await sleep(260); }
