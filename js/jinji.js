@@ -17,7 +17,7 @@ const JinjiUI = (function () {
     $q(body, '[data-who]').forEach(b => b.onclick = () => { J.bid = b.getAttribute('data-who'); J.msg = null; render(); });
     $q(body, '[data-tab]').forEach(b => b.onclick = () => { J.tab = b.getAttribute('data-tab'); J.msg = null; if (J.tab === 'cap') return ui.openCaptives(); render(); });
   }
-  const TABS = [['rec', '登用'], ['pull', '引き抜き'], ['gift', '褒美'], ['appt', '任命'], ['tea', '茶会'], ['fire', '追放'], ['cap', '捕虜']];
+  const TABS = [['rec', '登用'], ['pull', '引き抜き'], ['gift', '褒美'], ['appt', '任命'], ['tea', '茶会'], ['fire', '追放'], ['book', '武将帳'], ['cap', '捕虜']];
   const tabBar = () => `<div class="tabs">${TABS.map(([k, l]) => `<button class="tab${J.tab === k ? ' on' : ''}" data-tab="${k}" type="button">${l}</button>`).join('')}</div>`;
 
   function open(tab) { J.tab = tab || J.tab || 'rec'; J.msg = null; render(); }
@@ -37,6 +37,9 @@ const JinjiUI = (function () {
     } else if (t === 'tea') {
       const tea = ITEMS.filter(i => i.kind === '茶器' && game.items && game.items[i.id].owner === game.player);
       html += whoBar() + `<div class="sec">茶会（金100）</div><div class="note">茶器を持っていると開ける。同じ国の家臣みなの忠誠が上がり、主催者の魅力もわずかに上がる。持っている茶器：${tea.length ? tea.map(i => i.name).join('、') : 'なし（堺で買える）'}</div><div class="dlg-btns"><button class="fuda red" id="doTea" type="button" ${w && tea.length ? '' : 'disabled'}>茶会を開く</button></div>`;
+    } else if (t === 'book') {
+      const bk = Book.load(), mode = CFG.entry === 'direct' ? '自軍にすぐ入る' : '浪人として登場（登用で家臣に）';
+      html += `<div class="sec">武将帳の武将を登場させる（いまの設定：${mode}）</div>` + (bk.length ? bk.map(e => `<div class="prow"><div><b><span class="star">★</span>${ui.esc(e.fam + e.given)}</b> <small>${ui.esc(e.heishu)}</small><br><span class="mini">統${e.st.lead} 武${e.st.bu} 知${e.st.chi} 政${e.st.sei} 魅${e.st.mi}</span></div><div class="pa">${Custom.entered(e) ? '<small>登場ずみ</small>' : `<button class="fuda red" data-bk="${e.id}" type="button">登場させる</button>`}</div></div>`).join('') : '<div class="note">武将帳が空です。タイトル画面の「武将帳」から作れます。</div>') + '<div class="note">登場のしかたは、タイトル画面の「武将帳」で変えられます。</div>';
     } else if (t === 'fire') {
       html += `<div class="sec">追放（元にもどせません）</div>` + mine().map(b => `<div class="prow"><div><b>${ui.esc(b.name)}</b> <small>${pn(b.prov)}・忠誠 ${b.loyalty}</small></div><div class="pa"><button class="fuda" data-fire="${b.id}" type="button" ${b.id === 'oda_nobunaga' ? 'disabled' : ''}>追放</button></div></div>`).join('');
     }
@@ -47,6 +50,8 @@ const JinjiUI = (function () {
     $q(body, '[data-gift]').forEach(b => b.onclick = () => { const id = b.getAttribute('data-gift'), v = body.querySelector(`[data-sel="${id}"]`).value, bs = BUSHO.find(x => x.id === id); act('褒美', [['相手', bs.name], ['与えるもの', v === 'gold' ? '金200' : ITEM_BY_ID[v].name], ['忠誠', `${bs.loyalty} → ${Math.min(100, bs.loyalty + (v === 'gold' ? 8 : Math.max(10, Math.min(30, Math.round(ITEM_BY_ID[v].value / 100)))))}`]], '与える', () => G.reward(id, v)); });
     $q(body, '[data-appt]').forEach(b => b.onclick = () => { const pid = b.getAttribute('data-appt'), id = body.querySelector(`[data-asel="${pid}"]`).value; act('任命', [['国', pn(pid)], ['城主', BUSHO.find(x => x.id === id).name]], '任命する', () => G.appoint(pid, id)); });
     $q(body, '[data-fire]').forEach(b => b.onclick = () => { const id = b.getAttribute('data-fire'); act('追放', [['武将', BUSHO.find(x => x.id === id).name], ['追放すると', '浪人になる']], '追放する', () => G.dismiss(id)); });
+    $q(body, '[data-bk]').forEach(b => b.onclick = () => { const e = Book.load().find(x => x.id === b.getAttribute('data-bk')), direct = CFG.entry === 'direct', pid = game.prov[J.pid] ? J.pid : G.ownedBy(game.player)[0].id;
+      act('武将を登場させる', [['武将', e.fam + e.given], ['登場のしかた', direct ? '自軍にすぐ入る' : '浪人として登場（登用で家臣に）'], ['場所', pn(pid)]], '登場させる', () => { const c = Custom.enter(e, direct ? 'direct' : 'ronin', game.player, pid, game.year); return c ? { ok: true, msg: direct ? `${c.name}が家臣に加わった！` : `${c.name}が${pn(pid)}に現れた（人事の「登用」で家臣にできる）` } : { ok: false, msg: 'すでに登場している' }; }); });
     const tb = body.querySelector('#doTea'); if (tb) tb.onclick = () => act('茶会', [['主催', w.name], ['金', `−100（残り ${fmt(game.prov[w.prov].gold - 100)}）`, 'minus']], '開く', () => G.teaParty(w.id));
   }
 

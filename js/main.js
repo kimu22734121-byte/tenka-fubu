@@ -72,7 +72,7 @@
     const age = game.year - b.born, nobu = b.id === 'oda_nobunaga';
     const done = mine && b.status === '仕官中' && b.daimyo === game.player && !Game.canAct(b);
     return `<div class="bsh${nobu ? ' nobu' : ''}${b.status === '浪人' ? ' ronin' : ''}">
-      <div class="nm">${b.custom ? '<span class="star">★</span>' : ''}${esc(b.name)}${nobu ? '<span class="tag" style="background:#8a5a00">別格</span>' : ''}${b.status === '浪人' ? '<span class="tag ronin">浪人</span>' : ''}${b.status === '捕虜' ? '<span class="tag" style="background:#7a3a2a">捕虜</span>' : ''}${done ? '<span class="tag" style="background:#6a5a40">済</span>' : ''}</div>
+      <div class="nm"><span class="avatar">${Face.svg(Face.forBusho(b), { size: 38, gold: nobu || b.custom })}</span>${b.custom ? '<span class="star">★</span>' : ''}${esc(b.name)}${nobu ? '<span class="tag" style="background:#8a5a00">別格</span>' : ''}${b.status === '浪人' ? '<span class="tag ronin">浪人</span>' : ''}${b.status === '捕虜' ? '<span class="tag" style="background:#7a3a2a">捕虜</span>' : ''}${done ? '<span class="tag" style="background:#6a5a40">済</span>' : ''}</div>
       <div class="sub">${age}歳・${esc(b.heishu)}</div>
       <div class="abl">${BUSHO_STATS.map(([k, l]) => `<div>${l}<b class="${valClass(b[k])}">${b[k]}</b></div>`).join('')}</div></div>`;
   }
@@ -300,12 +300,15 @@
     const koku = ps.reduce((s, id) => s + PROVINCE_BY_ID[id].koku, 0) / 10000;
     $('selDetail').innerHTML = `<div class="sd-main"><div class="sd-name">${esc(d.name)}家　<span class="stars" style="font-size:14px">難しさ ${stars(info.level)}</span></div>
       <p>${esc(info.text)}</p><div class="meta">領国：${ps.join('・')}（${koku.toFixed(0)}万石）／本拠：${esc(d.capital)}／武将 ${bs.length}人（${bs.slice(0, 3).map(b => esc(b.name)).join('・')}ほか）</div></div>
+      ${(() => { const bk = Book.load(); return bk.length ? `<div class="pickbk"><b>武将帳から家臣に加える（最大3人・忠誠は高め）</b><br>${bk.map(e => `<label><input type="checkbox" class="pkb" value="${e.id}"> <span class="star">★</span>${esc(e.fam + e.given)}（統${e.st.lead} 武${e.st.bu} 知${e.st.chi} 政${e.st.sei} 魅${e.st.mi}）</label>`).join('')}</div>` : ''; })()}
       <div class="sd-btns"><button class="fuda" id="selBack" type="button">もどる</button><button class="fuda red" id="selGo" type="button">この家で始める</button></div>`;
     $('selBack').onclick = () => { $('select').classList.add('hidden'); $('title').classList.remove('hidden', 'out'); };
-    $('selGo').onclick = () => startGame(pick);
+    document.querySelectorAll('.pkb').forEach(c => c.onchange = () => { if (document.querySelectorAll('.pkb:checked').length > 3) { c.checked = false; } });
+    $('selGo').onclick = () => startGame(pick, [...document.querySelectorAll('.pkb:checked')].map(c => c.value));
   }
-  function startGame(did) {
+  function startGame(did, bookIds) {
     Sound.play('map');
+    (bookIds || []).forEach(id => { const e = Book.load().find(x => x.id === id); if (e) Custom.enter(e, 'direct', did, DAIMYO_BY_ID[did].capital, game.year); });
     game.player = did; TenkaMap.setPlayer(did);
     $('select').classList.add('hidden'); $('title').classList.add('hidden');
     $('app').classList.remove('hidden');
@@ -331,7 +334,7 @@
   let want3d = false; try { want3d = localStorage.getItem('tenka_map3d') === '1'; } catch (_) {}
   if (want3d) { TenkaMap.state.mode3d = false; setTimeout(() => set3d(true), 0); }
   buildSelect();
-  $('btnStart').onclick = toSelect; Sound.play('title');
+  $('btnStart').onclick = toSelect; $('btnBook').onclick = () => { $('title').classList.add('hidden'); CustomUI.open(() => $('title').classList.remove('hidden')); }; Sound.play('title');
   $('btnDaimyo').onclick = openDaimyoList;
   $('btnCloseSheet').onclick = closeSheet;
   $('cmdNaisei').onclick = openNaisei; $('cmdJinji').onclick = () => JinjiUI.open(); $('cmdGaiko').onclick = () => JinjiUI.gaiko(); $('cmdSakai').onclick = () => JinjiUI.sakai(curPid);

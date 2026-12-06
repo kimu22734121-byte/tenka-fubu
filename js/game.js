@@ -220,7 +220,7 @@ const Game = (() => {
   }
   let holdPid = null;
   // ---------- 捕虜 ----------
-  const protectedB = b => b.id === 'oda_nobunaga' || b.custom;
+  const protectedB = b => b.id === 'oda_nobunaga' || (b.custom && !CFG.customDeath);
   const captivesOf = did => BUSHO.filter(b => b.status === '捕虜' && b.daimyo === did);
   const leaderMi = did => Math.max(40, ...BUSHO.filter(b => b.status === '仕官中' && b.daimyo === did).map(b => b.mi));
   // 登用に応じる確率（忠誠が高い武将ほど応じにくい。魅力の高い主君、野心のある武将、主家が滅びた武将は応じやすい）
@@ -276,7 +276,7 @@ const Game = (() => {
   // 合戦の結果を反映して報告を作る
   function finishBattle(ctx, res) {
     const { did, fromPid, toPid, defDid, dVass } = ctx;
-    holdPid = toPid; const from = state.prov[fromPid], to = state.prov[toPid];
+    [...res.A, ...res.D].forEach(u => addExp(u.b, 3, null)); holdPid = toPid; const from = state.prov[fromPid], to = state.prov[toPid];
     const rep = { capIds: [], win: res.win, days: res.days, from: fromPid, to: toPid, attacker: did, defender: defDid, notes: res.notes.slice(), dead: [], captured: [], fled: [], taken: false, retreat: !!res.retreat,
       a: res.A.map(u => ({ name: u.b.name, type: u.type, n0: u.n0, n: u.n })), d: res.D.map(u => ({ name: u.b.name, type: u.type, n0: u.n0, n: u.n })) };
     rep.aLost = res.A.reduce((s, u) => s + u.n0 - u.n, 0); rep.dLost = res.D.reduce((s, u) => s + u.n0 - u.n, 0);
@@ -531,12 +531,19 @@ const Game = (() => {
     state.rewarded = new Set();
   }
 
+  // 自作武将の成長：命令を出すと経験、合戦で大きな経験。経験がたまると能力が1上がる（上限100）
+  const GROW = [['lead', '統率'], ['bu', '武勇'], ['chi', '知略'], ['sei', '政治'], ['mi', '魅力']];
+  function addExp(b, n, lines) {
+    if (!b || !b.custom) return; b.exp = (b.exp || 0) + n;
+    while (b.exp >= 5) { b.exp -= 5; const opt = GROW.filter(([k]) => b[k] < 100); if (!opt.length) { b.exp = 0; break; } const [k, l] = opt[Math.floor(Math.random() * opt.length)]; b[k]++; if (lines && b.daimyo === state.player) lines.push({ kind: 'event', text: `★${b.name}の${l}が上がった（${b[k]}）` }); }
+  }
   const gameResult = () => { const left = state.player ? ownedBy(state.player).length : 1; return left === 0 ? 'lose' : left === PROVINCES.length ? 'win' : null; };
   // ターン終了。報告 { year, season, lines, delta, newYear } を返す
   function endTurn() {
     const lines = [];
     Object.keys(DAIMYO_BY_ID).forEach(did => { if (did !== state.player && ownedBy(did).length) { aiMilitary(did, lines); aiDomestic(did); } });
     aiCaptives(lines);
+    state.acted.forEach(id => addExp(BUSHO.find(b => b.id === id), 1, lines));
     state.acted = new Set();
     state.turn++;
     state.season = (state.season + 1) % 4;

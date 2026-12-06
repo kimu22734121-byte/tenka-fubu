@@ -10,7 +10,7 @@ const Field = (() => {
   const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const COST = { '平': 1, '道': 1, '橋': 1, '城': 1, '森': 2, '山': 3, '川': 3 };
   const DEF = { '平': 1, '道': 1, '橋': 1, '城': 0.6, '森': 0.85, '山': 0.75, '川': 1.15 };
-  const protectedBusho = b => b && (b.id === 'oda_nobunaga' || b.custom);
+  const protectedBusho = b => b && (b.id === 'oda_nobunaga' || (b.custom && !CFG.customDeath));
 
   // ---------- 地形 ----------
   function genTerrain(pr) {

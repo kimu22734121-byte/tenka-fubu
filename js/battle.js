@@ -68,7 +68,7 @@ const Battle = (() => {
     const r = Math.random();
     if (lostSide) {
       if (b.id === NOBU) return r < 0.2 ? 'captive' : 'ok';
-      if (b.custom) return r < 0.3 ? 'captive' : 'ok'; // 自作武将の討死設定は第6・8段階で扱う
+      if (b.custom && !CFG.customDeath) return r < 0.3 ? 'captive' : 'ok'; // 自作武将の討死設定は第6・8段階で扱う
       return r < 0.18 ? 'dead' : r < 0.45 ? 'captive' : 'ok';
     }
     return 'ok';
