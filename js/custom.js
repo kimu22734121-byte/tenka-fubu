@@ -20,8 +20,11 @@ const Face = (function () {
     'M29 36 Q29 17 50 17 Q71 17 71 36 L69 58 Q64 76 52 87 Q50 89 48 87 Q36 76 31 58Z',
   ];
   let uid = 0;
+  const PHOTO = new Set(['akechi', 'ashikaga', 'chosokabe', 'hojo_u', 'hosokawa', 'imagawa', 'kinoshita', 'matsudaira', 'mori_m', 'shimazu_h', 'takeda_s', 'takenaka', 'takigawa', 'uesugi_k', 'yamamoto']);
   function svg(f, o) {
-    o = o || {}; const cloth = o.cloth || '#4a5a7a', gold = !!o.gold, id = 'fc' + (++uid);
+    o = o || {};
+    if (f && f.photo) { const z = o.size ? `width:${o.size}px;height:${o.size}px;` : 'width:100%;height:100%;'; return `<img class="face face-photo" src="img/face/${f.photo}.jpg" alt="" style="${z}object-fit:cover;border-radius:9px;border:3px solid ${o.gold ? '#c9a24a' : '#6a4a2a'};box-sizing:border-box;display:block;background:#e6d7b0">`; }
+ const cloth = o.cloth || '#4a5a7a', gold = !!o.gold, id = 'fc' + (++uid);
     const shape = (f.shape | 0) % 4, helm = f.helm | 0, hair = f.hair | 0, eye = f.eye | 0, bd = f.beard | 0, head = HEAD[shape];
     let h = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" ${o.size ? `width="${o.size}" height="${o.size}"` : ''} class="face"><defs><clipPath id="${id}"><path d="${head}"/></clipPath></defs>`;
     const paper = gold ? '#efdca0' : '#e6d7b0', edge = gold ? '#c9a24a' : '#6a4a2a';
@@ -91,6 +94,7 @@ const Face = (function () {
   const hashN = s => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
   function forBusho(b) { // 実在の武将は、決まった組み合わせで
     if (b.face) return b.face; if (b.id === 'oda_nobunaga') return { shape: 3, hair: 0, helm: 2, beard: 1, eye: 2 };
+    if (PHOTO.has(b.id)) return { photo: b.id };
     const h = hashN(b.id); return { shape: h % 4, hair: (h >>> 3) % 5, helm: (h >>> 6) % 3 === 0 ? 2 : (h >>> 6) % 3 === 1 ? 0 : 3, beard: (h >>> 9) % 4, eye: (h >>> 12) % 4 };
   }
   return { NAMES, COUNT, svg, forBusho };
