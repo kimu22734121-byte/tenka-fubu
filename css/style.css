@@ -351,3 +351,8 @@ body.noanim #seasonBanner { animation-duration: .6s; } body.noanim .sb-fall { di
 .ref-card { max-height: 70vh; overflow-y: auto; }
 .hl.rg { fill: rgba(220,60,40,.2); stroke: rgba(200,50,30,.7); stroke-width: 1.2; stroke-dasharray: 4 3; } .hl.soft { fill: rgba(255,170,40,.3); stroke: #e08a10; stroke-width: 2.4; stroke-dasharray: 5 3; }
 @media (orientation: landscape) and (min-width: 700px) { #btRef { display: block; } .bt-panel { overflow-y: auto; } #btRefBtn { display: none; } }
+
+/* 隣国からの輸送 */
+.xfer { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 6px 0; border-bottom: 1px dotted rgba(90,60,30,.35); }
+.xfer b { min-width: 3.5em; } .xfer small { flex-basis: 100%; opacity: .75; }
+.xbtn { padding: 6px 9px; font-size: 13px; border: 1px solid #8a6a3a; background: #f3e6c6; color: #3a2a14; border-radius: 4px; cursor: pointer; }

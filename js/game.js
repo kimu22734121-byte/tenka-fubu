@@ -166,6 +166,16 @@ const Game = (() => {
   const heishuAllowed = (h, pid) => heishuOk(h, state.year, PROVINCE_BY_ID[pid].coastal);
 
   // 徴兵：兵種と人数（500・1000・2000）
+  // 隣り合う自国どうしで金・兵糧を送る（命令は消費しない）
+  function transfer(from, to, kind, n) {
+    const a = state.prov[from], b = state.prov[to];
+    if (!a || !b || from === to) return { ok: false, msg: '送れない' };
+    if (state.owners[from] !== state.player || state.owners[to] !== state.player) return { ok: false, msg: '自国どうしでないと送れない' };
+    if (!PROVINCE_BY_ID[from].neighbors.includes(to)) return { ok: false, msg: '隣り合う国でないと送れない' };
+    n = Math.min(n, Math.floor(a[kind])); if (n <= 0) return { ok: false, msg: `${PROVINCE_BY_ID[from].name}に送れる${kind === 'gold' ? '金' : '兵糧'}がない` };
+    a[kind] -= n; b[kind] += n;
+    return { ok: true, msg: `${PROVINCE_BY_ID[from].name}から${PROVINCE_BY_ID[to].name}へ、${kind === 'gold' ? '金' : '兵糧'}${fmt(n)}を送った` };
+  }
   function draft(pid, bid, type, n) {
     const p = state.prov[pid], b = BUSHO.find(x => x.id === bid), h = HEISHU_BY_ID[type], e = need(p, b); if (e) return { ok: false, msg: e };
     if (!h || !heishuAllowed(h, pid)) return { ok: false, msg: `${type}は、この国では集められない` };
@@ -345,5 +355,5 @@ const Game = (() => {
     return { year: state.year, season: state.season, lines, delta, newYear, result, pending: state.pending.splice(0) };
   }
 
-  return { SEASONS, DOMESTIC, CMD_BY_ID, state, init, ownerOf, ownedBy, vassals, canAct, idleCount, totals, affordable, preview, doCommand, endTurn, aiMilitary, result: gameResult, fmt, draft, train, buy, march, launch, startBattle, finishBattle, SIZES, troopCap, heishuAllowed, sumTb };
+  return { SEASONS, DOMESTIC, CMD_BY_ID, state, init, ownerOf, ownedBy, vassals, canAct, idleCount, totals, affordable, preview, doCommand, transfer, endTurn, aiMilitary, result: gameResult, fmt, draft, train, buy, march, launch, startBattle, finishBattle, SIZES, troopCap, heishuAllowed, sumTb };
 })();
