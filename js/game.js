@@ -51,7 +51,7 @@ const Game = (() => {
   function init(scenario, player) {
     scenarioYear = scenario.year;
     state.year = scenario.year; state.season = 0; state.player = player || null; state.turn = 0; state.acted = new Set(); state.pending = [];
-    state.owners = {}; state.items = null;
+    state.owners = {}; state.items = null; state.stats = { battles: 0, wins: 0, taken: 0, merit: {} };
     Object.entries(scenario.owners).forEach(([did, provs]) => provs.forEach(pid => state.owners[pid] = did));
     state.prov = {};
     PROVINCES.forEach(p => {
@@ -278,7 +278,9 @@ const Game = (() => {
   // 合戦の結果を反映して報告を作る
   function finishBattle(ctx, res) {
     const { did, fromPid, toPid, defDid, dVass } = ctx;
-    [...res.A, ...res.D].forEach(u => addExp(u.b, 3, null)); holdPid = toPid; const from = state.prov[fromPid], to = state.prov[toPid];
+    [...res.A, ...res.D].forEach(u => addExp(u.b, 3, null));
+    if (state.stats && (did === state.player || defDid === state.player)) { const mine = did === state.player, won = mine ? res.win : !res.win; state.stats.battles++; if (won) state.stats.wins++; if (mine && res.win) state.stats.taken++; (mine ? res.A : res.D).forEach(u => { if (u.b.id) state.stats.merit[u.b.id] = (state.stats.merit[u.b.id] || 0) + (won ? 3 : 1); }); }
+    holdPid = toPid; const from = state.prov[fromPid], to = state.prov[toPid];
     const rep = { capIds: [], win: res.win, days: res.days, from: fromPid, to: toPid, attacker: did, defender: defDid, notes: res.notes.slice(), dead: [], captured: [], fled: [], taken: false, retreat: !!res.retreat,
       a: res.A.map(u => ({ name: u.b.name, type: u.type, n0: u.n0, n: u.n })), d: res.D.map(u => ({ name: u.b.name, type: u.type, n0: u.n0, n: u.n })) };
     rep.aLost = res.A.reduce((s, u) => s + u.n0 - u.n, 0); rep.dLost = res.D.reduce((s, u) => s + u.n0 - u.n, 0);
@@ -339,23 +341,47 @@ const Game = (() => {
   }
 
   // 敵の大名の軍事：兵を集め、弱い隣国を攻める
+  // 難易度：敵の積極さ・兵の増やし方・攻める条件
+  const DIFF = { easy: { att: 0.6, th: 1.7, draft: 0.7, start: 10 }, normal: { att: 1, th: 1.4, draft: 1, start: 8 }, hard: { att: 1.7, th: 1.15, draft: 1.5, start: 5 } };
+  const diff = () => DIFF[CFG.get('diff')] || DIFF.normal;
   function aiMilitary(did, lines) {
-    const own = ownedBy(did); let attacked = false;
+    const own = ownedBy(did), D = diff(); let attacked = false;
     own.forEach(pr => {
-      const p = state.prov[pr.id];
-      if (p.gold > 700 && p.food > p.troops * 1.2 && p.troops < Math.min(troopCap(p), p.koku / 10000 * 60 + 500)) { const n = 500; p.gold -= Math.round(n * 0.2); p.tb['足軽'] += n; syncTroops(p); p.train = Math.round((p.train * p.troops + 20 * n) / (p.troops + n)); logAct(did, 'draft', pr.id, `${pr.id}で足軽${n}人を新たに集めた`); }
-      if (p.train < 60 && Math.random() < 0.4) p.train += 3;
+      const p = state.prov[pr.id], border = pr.neighbors.some(n => state.owners[n] !== did);
+      // 兵を増やす（国境の国は多め、兵種もまぜる）
+      if (p.gold > 600 && p.food > p.troops * 1.2 && p.troops < Math.min(troopCap(p), p.koku / 10000 * 60 * (border ? 1.3 : 1) + 500)) {
+        const n = Math.round(500 * D.draft * (border ? 1.2 : 0.8)), t = ['足軽', '足軽', '槍足軽', '弓足軽'][Math.floor(Math.random() * 4)];
+        p.gold -= Math.round(n * 0.2); p.tb[t] += n; syncTroops(p); p.train = Math.round((p.train * p.troops + 20 * n) / (p.troops + n)); logAct(did, 'draft', pr.id, `${pr.id}で${t}${n}人を新たに集めた`);
+      }
+      if (p.train < 70 && Math.random() < 0.4 * D.draft) p.train += 3;
+      // 内地の余った兵を国境へ送る
+      if (!border && p.troops > 900) {
+        const to = pr.neighbors.filter(n => state.owners[n] === did && PROVINCE_BY_ID[n].neighbors.some(m => state.owners[m] !== did)).sort((x, y) => state.prov[x].troops - state.prov[y].troops)[0];
+        if (to) { const q = state.prov[to]; Object.keys(p.tb).forEach(t => { const m = Math.floor(p.tb[t] * 0.3); p.tb[t] -= m; q.tb[t] += m; }); syncTroops(p); syncTroops(q); logAct(did, 'move', pr.id, `${pr.id}から${to}へ兵を送って守りを固めた`); }
+      }
     });
-    if (state.turn < 8 || Math.random() > 0.1) return;
+    // 浪人を召し抱える
+    if (Math.random() < 0.25) {
+      const pr = own[Math.floor(Math.random() * own.length)], p = state.prov[pr.id], ok = new Set([pr.id, ...pr.neighbors]);
+      const r = BUSHO.filter(x => x.status === '浪人' && !x.custom && state.year - x.born >= 15 && state.year < x.died && ok.has(x.prov))[0];
+      if (r && p.gold > 400) { p.gold -= 100; r.status = '仕官中'; r.daimyo = did; r.prov = pr.id; r.loyalty = 60; logAct(did, 'hire', pr.id, `浪人の${r.name}を召し抱えた`); }
+    }
+    // ほかの家と同盟を結ぶ（近隣どうし）
+    if (Math.random() < 0.04) {
+      const nb = [...new Set(own.flatMap(pr => pr.neighbors).map(n => state.owners[n]).filter(x => x && x !== did && x !== state.player && did !== state.player))];
+      const o = nb[Math.floor(Math.random() * nb.length)];
+      if (o && !pactOf(o, did)) { state.pact.push({ a: did, b: o, until: state.turn + 12, marry: false }); logAct(did, 'diplo', null, `${DAIMYO_BY_ID[o].name}家と同盟を結んだ`); }
+    }
+    if (state.turn < D.start || Math.random() > 0.2 * D.att) return;
     const cands = [];
     own.forEach(pr => {
       const p = state.prov[pr.id], send = Math.floor(p.troops * 0.75);
-      if (p.troops < 1500 || p.food < send * 0.6 + 300) return;
+      if (p.troops < 1200 || p.food < send * 0.6 + 300) return;
       pr.neighbors.forEach(nb => {
         if (state.owners[nb] === did) return;
         if (state.owners[nb] && pactOf(state.owners[nb], did)) return;
         const q = state.prov[nb], def = q.troops * (1 + q.wall / 400);
-        if (send > def * 1.4) cands.push({ from: pr.id, to: nb, ratio: send / def });
+        if (send > def * D.th) cands.push({ from: pr.id, to: nb, ratio: send / def * (1 + Math.min(0.3, q.koku / 1000000)) * (state.owners[nb] === state.player && CFG.get('diff') === 'hard' ? 1.2 : 1) });
       });
     });
     if (!cands.length) return;
@@ -540,6 +566,20 @@ const Game = (() => {
     if (!b || !b.custom) return; b.exp = (b.exp || 0) + n;
     while (b.exp >= 5) { b.exp -= 5; const opt = GROW.filter(([k]) => b[k] < 100); if (!opt.length) { b.exp = 0; break; } const [k, l] = opt[Math.floor(Math.random() * opt.length)]; b[k]++; if (lines && b.daimyo === state.player) lines.push({ kind: 'event', text: `★${b.name}の${l}が上がった（${b[k]}）` }); }
   }
+  // ---------- セーブ・ロード ----------
+  function exportState() {
+    const st = { ...state, acted: [...state.acted], rewarded: [...(state.rewarded || [])], teaDone: [...(state.teaDone || [])], pending: [] };
+    return JSON.parse(JSON.stringify({ v: 1, state: st, busho: BUSHO, cap: Object.fromEntries(DAIMYO.map(d => [d.id, d.capital])), scenarioYear }));
+  }
+  function importState(d) {
+    Object.keys(state).forEach(k => delete state[k]);
+    Object.assign(state, d.state, { acted: new Set(d.state.acted), rewarded: new Set(d.state.rewarded), teaDone: new Set(d.state.teaDone), pending: [] });
+    const ids = new Set(d.busho.map(b => b.id));
+    for (let i = BUSHO.length - 1; i >= 0; i--) if (!ids.has(BUSHO[i].id)) BUSHO.splice(i, 1);
+    d.busho.forEach(sb => { const b = BUSHO.find(x => x.id === sb.id); if (b) { Object.keys(b).forEach(k => { if (!(k in sb)) delete b[k]; }); Object.assign(b, sb); } else BUSHO.push(sb); });
+    DAIMYO.forEach(x => { if (d.cap[x.id]) x.capital = d.cap[x.id]; }); scenarioYear = d.scenarioYear || 1560;
+    return state;
+  }
   const gameResult = () => { const left = state.player ? ownedBy(state.player).length : 1; return left === 0 ? 'lose' : left === PROVINCES.length ? 'win' : null; };
   // ターン終了。報告 { year, season, lines, delta, newYear } を返す
   function endTurn() {
@@ -563,5 +603,5 @@ const Game = (() => {
     return { year: state.year, season: state.season, lines, acts: state.log || [], delta, newYear, result, pending: state.pending.splice(0) };
   }
 
-  return { SEASONS, DOMESTIC, CMD_BY_ID, state, init, ownerOf, ownedBy, vassals, canAct, idleCount, totals, affordable, preview, doCommand, transfer, ST5, relOf, pactOf, heldBy, roninNear, recruitChanceRonin, recruitRonin, foesNear, pullChance, plotChance, poach, reward, appoint, dismiss, gift, allyChance, ally, marry, breakPact, surrenderChance, surrender, sakaiRice, sakaiItem, itemBuyPrice, itemSellPrice, teaParty, captivesOf, recruitChance, recruitCaptive, releaseCaptive, executeCaptive, protectedB, endTurn, aiMilitary, result: gameResult, fmt, draft, train, buy, march, launch, startBattle, finishBattle, SIZES, troopCap, heishuAllowed, sumTb };
+  return { SEASONS, DOMESTIC, CMD_BY_ID, state, init, ownerOf, ownedBy, vassals, canAct, idleCount, totals, affordable, preview, doCommand, exportState, importState, DIFF, transfer, ST5, relOf, pactOf, heldBy, roninNear, recruitChanceRonin, recruitRonin, foesNear, pullChance, plotChance, poach, reward, appoint, dismiss, gift, allyChance, ally, marry, breakPact, surrenderChance, surrender, sakaiRice, sakaiItem, itemBuyPrice, itemSellPrice, teaParty, captivesOf, recruitChance, recruitCaptive, releaseCaptive, executeCaptive, protectedB, endTurn, aiMilitary, result: gameResult, fmt, draft, train, buy, march, launch, startBattle, finishBattle, SIZES, troopCap, heishuAllowed, sumTb };
 })();

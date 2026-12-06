@@ -188,7 +188,7 @@
     busy = true; updateCmds();
     const rep = Game.endTurn();
     TenkaMap.setOwners(game.owners);
-    playSeason(rep).then(() => rep.pending.length ? defendBattles(rep.pending, rep) : null).then(() => { busy = false; TenkaMap.setOwners(game.owners); renderPanel(curPid); showReport(rep); });
+    playSeason(rep).then(() => rep.pending.length ? defendBattles(rep.pending, rep) : null).then(() => { busy = false; TenkaMap.setOwners(game.owners); renderPanel(curPid); if (!rep.result) writeSlot('tenka_save_auto'); showReport(rep); });
   }
   function playSeason(rep) {
     return new Promise(res => {
@@ -277,10 +277,54 @@
   }
   function checkEnd(res) {
     if (!res) return;
-    const body = showSheet(res === 'win' ? '天下統一' : '滅亡', '', `<div class="vic ${res === 'win' ? 'win' : 'lose'}">${res === 'win' ? '天下統一' : '滅亡'}</div>
-      <p style="text-align:center">${res === 'win' ? 'ついに六十余州を治めた。' : '領国をすべて失った。'}（${wareki(game.year)}）<br><small>くわしい結果画面は、あとの段階で作ります。</small></p>
-      <div class="dlg-btns"><button class="fuda red" id="dlgOk" type="button">最初から</button></div>`, true);
+    const st = game.stats || { battles: 0, wins: 0, taken: 0, merit: {} }, win = res === 'win', t = Game.totals(game.player), turns = game.turn, yrs = (turns / 4).toFixed(1);
+    const top = Object.entries(st.merit).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, m]) => [BUSHO.find(x => x.id === id), m]).filter(x => x[0]);
+    const recs = JSON.parse(localStorage.getItem('tenka_records') || '[]'); recs.unshift({ ts: Date.now(), daimyo: DAIMYO_BY_ID[game.player].name, win, year: game.year, season: game.season, turns, n: t.n, battles: st.battles, wins: st.wins, top: top.map(x => x[0].name) }); try { localStorage.setItem('tenka_records', JSON.stringify(recs.slice(0, 30))); } catch (_) {}
+    Sound.play(win ? 'win' : 'lose');
+    const body = showSheet(win ? '天下統一' : '滅亡', `${DAIMYO_BY_ID[game.player].name}家`, `<div class="vic ${win ? 'win' : 'lose'}">${win ? '天下統一' : '滅亡'}</div>
+      <p style="text-align:center">${win ? 'ついに六十余州を治めた。' : '領国をすべて失った。'}（${wareki(game.year)}）</p>
+      <div class="cfm"><div class="cfm-r"><span>かかった期間</span><b>${yrs}年（${turns}ターン）</b></div><div class="cfm-r"><span>治めた国</span><b>${t.n}国</b></div><div class="cfm-r"><span>合戦</span><b>${st.battles}回（勝ち ${st.wins}回）</b></div><div class="cfm-r"><span>奪った国</span><b>${st.taken}国</b></div></div>
+      ${top.length ? `<div class="sec">活躍した武将</div>${top.map(([b, m], i) => `<div class="prow"><div style="display:flex;gap:8px;align-items:center"><span class="avatar" style="width:44px;height:44px">${Face.svg(Face.forBusho(b), { size: 44, gold: b.custom })}</span><div><b>${i + 1}. ${b.custom ? '★' : ''}${esc(b.name)}</b><br><small>戦功 ${m}</small></div></div></div>`).join('')}` : ''}
+      <div class="dlg-btns"><button class="fuda" id="dlgRec" type="button">記録を見る</button><button class="fuda red" id="dlgOk" type="button">最初から</button></div>`, true);
     body.querySelector('#dlgOk').onclick = () => location.reload();
+    body.querySelector('#dlgRec').onclick = () => openRecords(() => checkEnd(res));
+  }
+  function openRecords(back) {
+    const recs = JSON.parse(localStorage.getItem('tenka_records') || '[]');
+    const body = showSheet('記録', '過去の結果', `${recs.length ? recs.map(r => `<div class="prow"><div><b>${esc(r.daimyo)}家　${r.win ? '天下統一' : '滅亡'}</b><br><small>${wareki(r.year)}・${(r.turns / 4).toFixed(1)}年・${r.n}国・合戦${r.battles}回（勝${r.wins}）<br>${r.top && r.top.length ? '活躍：' + esc(r.top.slice(0, 3).join('、')) : ''}　${new Date(r.ts).toLocaleDateString('ja-JP')}</small></div></div>`).join('') : '<div class="note">まだ記録はありません。</div>'}<div class="dlg-btns"><button class="fuda" id="rcBack" type="button">${back ? 'もどる' : 'とじる'}</button></div>`, true);
+    body.querySelector('#rcBack').onclick = back || closeSheet;
+  }
+
+  // ---------- セーブ・ロード・メニュー ----------
+  const SLOTS = [...Array(10).keys()].map(i => 'tenka_save_' + i).concat('tenka_save_auto');
+  const readSlot = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } };
+  function writeSlot(k) {
+    try { const d = Game.exportState(), t = Game.totals(game.player); localStorage.setItem(k, JSON.stringify({ meta: { daimyo: DAIMYO_BY_ID[game.player].name, year: game.year, season: game.season, n: t.n, ts: Date.now() }, data: d })); return true; } catch (e) { return false; }
+  }
+  function afterLoad() {
+    closeSheet(); $('select').classList.add('hidden'); $('title').classList.add('hidden'); $('battle').classList.add('hidden'); $('app').classList.remove('hidden');
+    TenkaMap.setPlayer(game.player); TenkaMap.setOwners(game.owners); Sound.play('map'); curPid = null; busy = false;
+    requestAnimationFrame(() => { TenkaMap.fit(); renderPanel(null); renderTop(); const d = DAIMYO_BY_ID[game.player]; setTimeout(() => { TenkaMap.focusOn(d.capital, 1.6); TenkaMap.select(d.capital); }, 80); });
+  }
+  function openSaves(inGame, msg, back) {
+    const rows = SLOTS.map((k, i) => { const s = readSlot(k), auto = k === 'tenka_save_auto', label = auto ? 'オートセーブ' : `枠 ${i + 1}`;
+      return `<div class="prow"><div><b>${label}</b><br><small>${s ? `${esc(s.meta.daimyo)}家・${wareki(s.meta.year)} ${SEASONS[s.meta.season]}・${s.meta.n}国<br>${new Date(s.meta.ts).toLocaleString('ja-JP')}` : '（空）'}</small></div>
+      <div class="pa">${inGame && !auto ? `<button class="fuda red" data-sv="${k}" type="button">セーブ</button>` : ''}<button class="fuda" data-ld="${k}" type="button" ${s ? '' : 'disabled'}>ロード</button>${s && !auto ? `<button class="fuda" data-dl="${k}" type="button">消す</button>` : ''}</div></div>`; }).join('');
+    const body = showSheet(inGame ? 'セーブ・ロード' : 'ロード', '10枠＋オートセーブ', `${msg ? `<div class="res">${esc(msg)}</div>` : ''}${rows}<div class="dlg-btns"><button class="fuda" id="svBack" type="button">${back ? 'もどる' : 'とじる'}</button></div>`, true);
+    body.querySelector('#svBack').onclick = back || closeSheet;
+    body.querySelectorAll('[data-sv]').forEach(b => b.onclick = () => { const k = b.getAttribute('data-sv'); const go = () => openSaves(inGame, writeSlot(k) ? 'セーブしました' : 'セーブできませんでした（保存容量がいっぱいかもしれません）', back); if (readSlot(k)) { if (confirm('この枠に上書きしますか？')) go(); } else go(); });
+    body.querySelectorAll('[data-ld]').forEach(b => b.onclick = () => { const s = readSlot(b.getAttribute('data-ld')); if (!s) return; if (inGame && !confirm('いまの状態は消えます。ロードしますか？')) return; Game.importState(s.data); afterLoad(); });
+    body.querySelectorAll('[data-dl]').forEach(b => b.onclick = () => { if (confirm('この枠を消しますか？')) { localStorage.removeItem(b.getAttribute('data-dl')); openSaves(inGame, '消しました', back); } });
+  }
+  function openMenu() {
+    const dfs = [['easy', '易しい'], ['normal', '普通'], ['hard', '難しい']], cur = CFG.get('diff') || 'normal';
+    const body = showSheet('メニュー', DAIMYO_BY_ID[game.player].name + '家', `<div class="who" style="flex-direction:column">
+      <button class="fuda" id="mSave" type="button">セーブ・ロード</button><button class="fuda" id="mRec" type="button">記録</button><button class="fuda" id="mBook" type="button">武将帳（自作武将）</button><button class="fuda" id="mTitle" type="button">タイトルへ戻る</button></div>
+      <div class="sec">難しさ（敵の攻めやすさ・兵の増やし方）</div><div class="tabs">${dfs.map(([k, l]) => `<button class="tab${cur === k ? ' on' : ''}" data-df="${k}" type="button">${l}</button>`).join('')}</div>
+      <div class="dlg-btns"><button class="fuda" id="mClose" type="button">とじる</button></div>`, true);
+    body.querySelector('#mClose').onclick = closeSheet; body.querySelector('#mSave').onclick = () => openSaves(true, null, openMenu); body.querySelector('#mRec').onclick = () => openRecords(openMenu);
+    body.querySelector('#mBook').onclick = () => { closeSheet(); CustomUI.open(); }; body.querySelector('#mTitle').onclick = () => { if (confirm('保存していない内容は消えます。タイトルへ戻りますか？')) location.reload(); };
+    body.querySelectorAll('[data-df]').forEach(b => b.onclick = () => { CFG.set('diff', b.getAttribute('data-df')); openMenu(); });
   }
 
   // ---------- 大名選択 ----------
@@ -312,9 +356,11 @@
     $('selDetail').innerHTML = `<div class="sd-main"><div class="sd-name">${esc(d.name)}家　<span class="stars" style="font-size:14px">難しさ ${stars(info.level)}</span></div>
       <p>${esc(info.text)}</p><div class="meta">領国：${ps.join('・')}（${koku.toFixed(0)}万石）／本拠：${esc(d.capital)}／武将 ${bs.length}人（${bs.slice(0, 3).map(b => esc(b.name)).join('・')}ほか）</div></div>
       ${(() => { const bk = Book.load(); return bk.length ? `<div class="pickbk"><b>武将帳から家臣に加える（最大3人・忠誠は高め）</b><br>${bk.map(e => `<label><input type="checkbox" class="pkb" value="${e.id}"> <span class="star">★</span>${esc(e.fam + e.given)}（統${e.st.lead} 武${e.st.bu} 知${e.st.chi} 政${e.st.sei} 魅${e.st.mi}）</label>`).join('')}</div>` : ''; })()}
+      <div class="pickbk"><b>難しさ：</b>${[['easy', '易しい'], ['normal', '普通'], ['hard', '難しい']].map(([k, l]) => `<label><input type="radio" name="diff" value="${k}" ${(CFG.get('diff') || 'normal') === k ? 'checked' : ''}> ${l}</label>`).join('')}<small>（敵の攻めやすさ・兵の増やし方が変わる）</small></div>
       <div class="sd-btns"><button class="fuda" id="selBack" type="button">もどる</button><button class="fuda red" id="selGo" type="button">この家で始める</button></div>`;
     $('selBack').onclick = () => { $('select').classList.add('hidden'); $('title').classList.remove('hidden', 'out'); };
     document.querySelectorAll('.pkb').forEach(c => c.onchange = () => { if (document.querySelectorAll('.pkb:checked').length > 3) { c.checked = false; } });
+    document.querySelectorAll('[name=diff]').forEach(r => r.onchange = () => CFG.set('diff', r.value));
     $('selGo').onclick = () => startGame(pick, [...document.querySelectorAll('.pkb:checked')].map(c => c.value));
   }
   function startGame(did, bookIds) {
@@ -345,6 +391,7 @@
   let want3d = false; try { want3d = localStorage.getItem('tenka_map3d') === '1'; } catch (_) {}
   if (want3d) { TenkaMap.state.mode3d = false; setTimeout(() => set3d(true), 0); }
   buildSelect();
+  $('btnMenu').onclick = openMenu; $('btnLoad').onclick = () => openSaves(false); $('btnRec').onclick = () => openRecords();
   $('btnStart').onclick = toSelect; $('btnBook').onclick = () => { $('title').classList.add('hidden'); CustomUI.open(() => $('title').classList.remove('hidden')); }; Sound.play('title');
   $('btnDaimyo').onclick = openDaimyoList;
   $('btnCloseSheet').onclick = closeSheet;
