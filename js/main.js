@@ -40,7 +40,7 @@
     curPid = pid; const body = $('panelBody');
     if (!pid) { body.innerHTML = '<div class="empty">地図の国をタップしてください</div>'; renderTop(); updateCmds(); return; }
     const p = PROVINCE_BY_ID[pid], st = game.prov[pid], did = game.owners[pid], d = did ? DAIMYO_BY_ID[did] : null;
-    const bs = bushoIn(pid), mine = did && did === game.player;
+    const bs = bushoIn(pid), mine = did && did === game.player; if (mine) setTimeout(() => tut('panel'), 400);
     body.innerHTML = `
       <div class="ph"><span class="pname">${p.name}</span><span class="pkana">${p.kana}</span><span class="region">${p.region}</span>${p.coastal ? '<span class="region" style="background:#2f5578">海沿い</span>' : ''}
         <span class="owner-chip">${monSvg(d, 42)}${d ? esc(d.name) + (d.capital === pid ? '<span class="tag">本拠</span>' : '') : '空き国'}${mine ? '<span class="tag" style="background:#b3341f">自領</span>' : ''}</span></div>
@@ -132,7 +132,7 @@
   // ---------- 内政 ----------
   let nai = null;
   function openNaisei() {
-    if (!curPid) return;
+    if (!curPid) return; tut('naisei');
     nai = { pid: curPid, bid: null, msg: null, ok: true }; renderNaisei();
   }
   function renderNaisei() {
@@ -185,13 +185,14 @@
     } else runTurn();
   }
   function runTurn() {
-    busy = true; updateCmds();
+    busy = true; updateCmds(); Sound.sfx('turn');
     const rep = Game.endTurn();
     TenkaMap.setOwners(game.owners);
-    playSeason(rep).then(() => rep.pending.length ? defendBattles(rep.pending, rep) : null).then(() => { busy = false; TenkaMap.setOwners(game.owners); renderPanel(curPid); if (!rep.result) writeSlot('tenka_save_auto'); showReport(rep); });
+    playSeason(rep).then(() => rep.pending.length ? defendBattles(rep.pending, rep) : null).then(() => { busy = false; TenkaMap.setOwners(game.owners); renderPanel(curPid); if (!rep.result) writeSlot('tenka_save_auto'); showEvents(rep.events, () => { showReport(rep); tut('report'); }); });
   }
   function playSeason(rep) {
     return new Promise(res => {
+      if (CFG.get('anim') === false) return res();
       const el = $('seasonBanner'), fall = $('sbFall');
       el.className = 's' + rep.season; $('sbEra').textContent = rep.newYear ? '新年' : '季節はめぐる';
       $('sbText').textContent = `${wareki(rep.year)} ${SEASONS[rep.season]}`;
@@ -295,13 +296,14 @@
     body.querySelector('#rcBack').onclick = back || closeSheet;
   }
 
+  const DIFFS = [['d1', '入門'], ['d2', '易しい'], ['d3', '普通'], ['d4', '難しい'], ['d5', '修羅']];
   // ---------- セーブ・ロード・メニュー ----------
   const SLOTS = [...Array(10).keys()].map(i => 'tenka_save_' + i).concat('tenka_save_auto');
   const readSlot = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } };
   function writeSlot(k) {
     try { const d = Game.exportState(), t = Game.totals(game.player); localStorage.setItem(k, JSON.stringify({ meta: { daimyo: DAIMYO_BY_ID[game.player].name, year: game.year, season: game.season, n: t.n, ts: Date.now() }, data: d })); return true; } catch (e) { return false; }
   }
-  function afterLoad() {
+  function afterLoad() { applyCfg();
     closeSheet(); $('select').classList.add('hidden'); $('title').classList.add('hidden'); $('battle').classList.add('hidden'); $('app').classList.remove('hidden');
     TenkaMap.setPlayer(game.player); TenkaMap.setOwners(game.owners); Sound.play('map'); curPid = null; busy = false;
     requestAnimationFrame(() => { TenkaMap.fit(); renderPanel(null); renderTop(); const d = DAIMYO_BY_ID[game.player]; setTimeout(() => { TenkaMap.focusOn(d.capital, 1.6); TenkaMap.select(d.capital); }, 80); });
@@ -317,14 +319,54 @@
     body.querySelectorAll('[data-dl]').forEach(b => b.onclick = () => { if (confirm('この枠を消しますか？')) { localStorage.removeItem(b.getAttribute('data-dl')); openSaves(inGame, '消しました', back); } });
   }
   function openMenu() {
-    const dfs = [['easy', '易しい'], ['normal', '普通'], ['hard', '難しい']], cur = CFG.get('diff') || 'normal';
     const body = showSheet('メニュー', DAIMYO_BY_ID[game.player].name + '家', `<div class="who" style="flex-direction:column">
-      <button class="fuda" id="mSave" type="button">セーブ・ロード</button><button class="fuda" id="mRec" type="button">記録</button><button class="fuda" id="mBook" type="button">武将帳（自作武将）</button><button class="fuda" id="mTitle" type="button">タイトルへ戻る</button></div>
-      <div class="sec">難しさ（敵の攻めやすさ・兵の増やし方）</div><div class="tabs">${dfs.map(([k, l]) => `<button class="tab${cur === k ? ' on' : ''}" data-df="${k}" type="button">${l}</button>`).join('')}</div>
+      <button class="fuda" id="mSave" type="button">セーブ・ロード</button><button class="fuda" id="mSet" type="button">設定</button><button class="fuda" id="mRec" type="button">記録</button><button class="fuda" id="mBook" type="button">武将帳（自作武将）</button><button class="fuda" id="mTitle" type="button">タイトルへ戻る</button></div>
       <div class="dlg-btns"><button class="fuda" id="mClose" type="button">とじる</button></div>`, true);
-    body.querySelector('#mClose').onclick = closeSheet; body.querySelector('#mSave').onclick = () => openSaves(true, null, openMenu); body.querySelector('#mRec').onclick = () => openRecords(openMenu);
+    body.querySelector('#mClose').onclick = closeSheet; body.querySelector('#mSave').onclick = () => openSaves(true, null, openMenu); body.querySelector('#mRec').onclick = () => openRecords(openMenu); body.querySelector('#mSet').onclick = () => openSettings(openMenu);
     body.querySelector('#mBook').onclick = () => { closeSheet(); CustomUI.open(); }; body.querySelector('#mTitle').onclick = () => { if (confirm('保存していない内容は消えます。タイトルへ戻りますか？')) location.reload(); };
-    body.querySelectorAll('[data-df]').forEach(b => b.onclick = () => { CFG.set('diff', b.getAttribute('data-df')); openMenu(); });
+  }
+  // ---------- 設定 ----------
+  function applyCfg() { document.body.classList.toggle('no-anim', CFG.get('anim') === false); }
+  function openSettings(back) {
+    const on = (k, v) => CFG.get(k) === v ? ' on' : '', tg = (k, items) => `<div class="tabs">${items.map(([v, l]) => `<button class="tab${on(k, v)}" data-cf="${k}|${v}" type="button">${l}</button>`).join('')}</div>`;
+    const body = showSheet('設定', '遊び方の調整', `
+      <div class="sec">BGM</div>${tg('bgm', [[true, 'オン'], [false, 'オフ']])}<div class="ed-st"><span>音量</span><input type="range" id="stVol" min="0" max="100" value="${Math.round(CFG.get('vol') * 100)}"></div>
+      <div class="sec">効果音（太鼓・法螺貝・ボタンの音）</div>${tg('sfx', [[true, 'オン'], [false, 'オフ']])}
+      <div class="sec">演出（アニメーション・合戦の場面）</div>${tg('anim', [[true, 'あり'], [false, 'なし（速い）']])}
+      <div class="sec">チュートリアル（案内）</div>${tg('tut', [[true, 'オン'], [false, 'オフ']])}<button class="fuda" id="stTut" type="button" style="margin-top:6px">案内をもう一度見る</button>
+      <div class="sec">一騎討ち</div>${tg('duel', [['manual', '手動'], ['auto', '自動']])}
+      <div class="sec">自作武将が合戦で討死</div>${tg('customDeath', [[true, 'する'], [false, 'しない（捕虜になる）']])}
+      <div class="sec">ゲーム途中の自作武将の加わり方</div>${tg('entry', [['ronin', '浪人として登場（登用）'], ['direct', 'そのまま自軍へ']])}
+      <div class="sec">難しさ（敵の攻めやすさ・兵の増やし方）</div>${tg('diff', DIFFS)}
+      <div class="dlg-btns"><button class="fuda" id="stBack" type="button">${back ? 'もどる' : 'とじる'}</button></div>`, true);
+    body.querySelector('#stBack').onclick = back || closeSheet;
+    body.querySelector('#stVol').oninput = e => Sound.setVol(e.target.value / 100);
+    body.querySelector('#stTut').onclick = () => { localStorage.removeItem('tenka_tut'); CFG.set('tut', true); openSettings(back); };
+    body.querySelectorAll('[data-cf]').forEach(b => b.onclick = () => { const [k, v] = b.getAttribute('data-cf').split('|'); const val = v === 'true' ? true : v === 'false' ? false : v; CFG.set(k, val); if (k === 'bgm') Sound.setMuted(!val); applyCfg(); openSettings(back); });
+  }
+  // ---------- チュートリアル ----------
+  const TUT = {
+    start: ['国をえらぼう', '地図の国をタップすると、その国の様子と武将が見られます。下の「内政」「軍事」などのボタンで命令を出し、終わったら「ターン終了」。1ターンが1季節です。'],
+    panel: ['命令のしかた', '国の武将1人につき、1季節に命令を1つ出せます。「未命令」の数が上のバーに出ます。内政で石高や金を増やし、軍事で兵を集めましょう。'],
+    naisei: ['内政', '開墾は石高、商業は金の収入、施しは民忠が上がります。命令を押すと、費用を確認する画面が出ます。'],
+    mil: ['軍事', '徴兵で兵を集め、訓練で鍛え、出兵で隣の国に攻め込みます。鉄砲と馬は「武器購入」で買います。兵が足りないうちは攻めず、国力を育てましょう。'],
+    report: ['季節の報せ', '季節が変わると、収入・出来事・各家の合戦が報せに出ます。「合戦」「各家の動き」の見出しで、ほかの家の様子もわかります。'],
+    battle: ['合戦', '駒を選んで、青いマスへ移動→攻撃・計略・待機。兵種の相性は「相性表」で確認できます。10日で決まらなければ守り手の勝ち。「おまかせ」で自動にもできます。'],
+    jinji: ['人事・外交', '人事で浪人の登用や褒美、外交で同盟や降伏勧告ができます。忠誠が低い武将には褒美を。堺では兵糧や茶器を売り買いできます。'],
+  };
+  function tut(id) {
+    if (CFG.get('tut') === false) return; let done = []; try { done = JSON.parse(localStorage.getItem('tenka_tut') || '[]'); } catch (_) {} if (done.includes(id) || !TUT[id]) return;
+    done.push(id); try { localStorage.setItem('tenka_tut', JSON.stringify(done)); } catch (_) {}
+    let c = document.getElementById('tutCard'); if (c) c.remove(); c = document.createElement('div'); c.id = 'tutCard';
+    c.innerHTML = `<b>${TUT[id][0]}</b><p>${TUT[id][1]}</p><div><button class="fuda small" id="tutOk" type="button">わかった</button><button class="fuda small" id="tutOff" type="button">案内をやめる</button></div>`; document.body.appendChild(c);
+    c.querySelector('#tutOk').onclick = () => c.remove(); c.querySelector('#tutOff').onclick = () => { CFG.set('tut', false); c.remove(); };
+  }
+  // ---------- 歴史イベント ----------
+  function showEvents(list, done) {
+    if (!list || !list.length) return done();
+    const e = list[0]; Sound.sfx('taiko');
+    const body = showSheet('歴史の出来事', wareki(game.year), `<div class="ev-big">${esc(e.title)}</div><p class="ev-t">${esc(e.text)}</p>${e.effects.length ? `<ul class="rep">${e.effects.map(x => `<li class="event">${esc(x)}</li>`).join('')}</ul>` : ''}<div class="dlg-btns"><button class="fuda red" id="evOk" type="button">${list.length > 1 ? '次へ' : '歴史を進める'}</button></div>`, true);
+    body.querySelector('#evOk').onclick = () => { closeSheet(); showEvents(list.slice(1), done); };
   }
 
   // ---------- 大名選択 ----------
@@ -356,7 +398,7 @@
     $('selDetail').innerHTML = `<div class="sd-main"><div class="sd-name">${esc(d.name)}家　<span class="stars" style="font-size:14px">難しさ ${stars(info.level)}</span></div>
       <p>${esc(info.text)}</p><div class="meta">領国：${ps.join('・')}（${koku.toFixed(0)}万石）／本拠：${esc(d.capital)}／武将 ${bs.length}人（${bs.slice(0, 3).map(b => esc(b.name)).join('・')}ほか）</div></div>
       ${(() => { const bk = Book.load(); return bk.length ? `<div class="pickbk"><b>武将帳から家臣に加える（最大3人・忠誠は高め）</b><br>${bk.map(e => `<label><input type="checkbox" class="pkb" value="${e.id}"> <span class="star">★</span>${esc(e.fam + e.given)}（統${e.st.lead} 武${e.st.bu} 知${e.st.chi} 政${e.st.sei} 魅${e.st.mi}）</label>`).join('')}</div>` : ''; })()}
-      <div class="pickbk"><b>難しさ：</b>${[['easy', '易しい'], ['normal', '普通'], ['hard', '難しい']].map(([k, l]) => `<label><input type="radio" name="diff" value="${k}" ${(CFG.get('diff') || 'normal') === k ? 'checked' : ''}> ${l}</label>`).join('')}<small>（敵の攻めやすさ・兵の増やし方が変わる）</small></div>
+      <div class="pickbk"><b>難しさ：</b>${DIFFS.map(([k, l]) => `<label><input type="radio" name="diff" value="${k}" ${CFG.get('diff') === k ? 'checked' : ''}> ${l}</label>`).join('')}<small>（敵の攻めやすさ・兵の増やし方が変わる）</small></div>
       <div class="sd-btns"><button class="fuda" id="selBack" type="button">もどる</button><button class="fuda red" id="selGo" type="button">この家で始める</button></div>`;
     $('selBack').onclick = () => { $('select').classList.add('hidden'); $('title').classList.remove('hidden', 'out'); };
     document.querySelectorAll('.pkb').forEach(c => c.onchange = () => { if (document.querySelectorAll('.pkb:checked').length > 3) { c.checked = false; } });
@@ -369,6 +411,7 @@
     game.player = did; TenkaMap.setPlayer(did);
     $('select').classList.add('hidden'); $('title').classList.add('hidden');
     $('app').classList.remove('hidden');
+    applyCfg(); setTimeout(() => tut('start'), 900);
     requestAnimationFrame(() => {
       TenkaMap.fit(); renderPanel(null);
       const d = DAIMYO_BY_ID[did];
@@ -382,7 +425,7 @@
 
   JinjiUI.init({ Game, game, esc, showSheet, closeSheet, refresh, confirm: confirmSheet, openCaptives });
   const mil = MilitaryUI.init({ Game, game, esc, confirm: confirmSheet, showSheet, closeSheet, refresh, battleDone, fieldBattle });
-  FieldUI.init();
+  window.TutHook = tut; FieldUI.init();
   TenkaMap.init(pid => renderPanel(pid));
   TenkaMap.setOwners(game.owners);
   // 2D／3D切り替え（設定は保存）
@@ -395,8 +438,8 @@
   $('btnStart').onclick = toSelect; $('btnBook').onclick = () => { $('title').classList.add('hidden'); CustomUI.open(() => $('title').classList.remove('hidden')); }; Sound.play('title');
   $('btnDaimyo').onclick = openDaimyoList;
   $('btnCloseSheet').onclick = closeSheet;
-  $('cmdNaisei').onclick = openNaisei; $('cmdJinji').onclick = () => JinjiUI.open(); $('cmdGaiko').onclick = () => JinjiUI.gaiko(); $('cmdSakai').onclick = () => JinjiUI.sakai(curPid);
-  $('cmdMil').onclick = () => curPid && mil.open(curPid);
+  $('cmdNaisei').onclick = openNaisei; $('cmdJinji').onclick = () => { JinjiUI.open(); tut('jinji'); }; $('cmdGaiko').onclick = () => JinjiUI.gaiko(); $('cmdSakai').onclick = () => JinjiUI.sakai(curPid);
+  $('cmdMil').onclick = () => { if (curPid) { mil.open(curPid); tut('mil'); } };
   $('cmdEnd').onclick = endTurnFlow;
   $('overlay').onclick = e => { if (e.target === $('overlay')) closeSheet(); };
   document.addEventListener('contextmenu', e => e.preventDefault());

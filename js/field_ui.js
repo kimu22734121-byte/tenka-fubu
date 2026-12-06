@@ -139,6 +139,7 @@ const FieldUI = (() => {
       const e = evs[i];
       if (e.t === 'move') { if (!quick) dust(e.from); renderUnits(); await sleep(quick ? 0 : 360); if (!quick) dust(e.to); }
       else if (e.t === 'fx') {
+        if (!quick) Sound.sfx(e.kind === 'shot' ? 'shot' : e.kind === 'arrow' ? 'arrow' : 'clash');
         if (!quick && e.target && e.target.n !== undefined && (e.kind === 'slash' || e.kind === 'arrow' || e.kind === 'shot') && typeof BattleScene !== 'undefined') {
           let dmg = 0, counter = 0, eff = 1;
           for (let j = i + 1; j < evs.length && evs[j].t !== 'fx'; j++) if (evs[j].t === 'dmg') { if (evs[j].unit === e.target) { dmg += evs[j].amt; eff = evs[j].eff; } else if (evs[j].unit === e.unit) counter += evs[j].amt; }
@@ -266,6 +267,7 @@ const FieldUI = (() => {
   const closeModal = () => $('btModal').classList.add('hidden');
   const icon = { '斬る': '⚔', '受ける': '🛡', 'かわす': '💨' };
   function duelUI(d, mineIsU) {
+    if (CFG.get('duel') === 'auto') { for (;;) { const r = Field.duelRound(d, Field.aiPick(), Field.aiPick()); if (r.done) break; } return Promise.resolve(Field.duelFinish(b, d)); }
     return new Promise(resolve => {
       const me = mineIsU ? 'u' : 't', draw = (msg) => {
         const m = modal(`<div class="duel-t">一騎討ち</div>
@@ -336,7 +338,7 @@ const FieldUI = (() => {
   // ---------- 外から呼ぶ ----------
   function open(c) {
     return new Promise(resolve => {
-      Sound.play('battle'); ctx = c; human = c.playerSide || 'A'; b = Field.create(c); auto = false; quick = false; sel = null; mode = 'idle'; busy = false; wake = null; logs = []; finished = false; onDone = resolve;
+      Sound.play('battle'); Sound.sfx('horagai'); if (window.TutHook) setTimeout(() => TutHook('battle'), 1200); ctx = c; human = c.playerSide || 'A'; b = Field.create(c); auto = false; quick = CFG.get('anim') === false; sel = null; mode = 'idle'; busy = false; wake = null; logs = []; finished = false; onDone = resolve;
       svg = $('btSvg');
       const a = sideInfo('A'), d = sideInfo('D');
       $('btPlace').textContent = `${c.pr.name}の合戦`; $('btSides').textContent = `${a.name}家（攻）　対　${d.name}${c.D.did ? '家' : ''}（守）`;

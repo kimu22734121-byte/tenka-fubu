@@ -3,7 +3,7 @@
 'use strict';
 const Sound = (function () {
   let ctx = null, master = null, wet = null, man = null, bufs = {}, loading = null;
-  let muted = localStorage.getItem('tenka_mute') === '1', want = null, cur = null, timer = null;
+  let muted = !CFG.get('bgm'), want = null, cur = null, timer = null;
   const SC = [0, 1, 5, 7, 8]; // 都節（みやこぶし）の音階：D E♭ G A B♭
   const nt = (deg, base) => (base || 62) + SC[((deg % 5) + 5) % 5] + 12 * Math.floor(deg / 5);
 
@@ -62,7 +62,7 @@ const Sound = (function () {
   function init() {
     if (ctx) return Promise.resolve();
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return Promise.reject();
-    ctx = new AC(); master = ctx.createGain(); master.gain.value = muted ? 0 : 0.6;
+    ctx = new AC(); master = ctx.createGain(); master.gain.value = muted ? 0 : CFG.get('vol');
     const comp = ctx.createDynamicsCompressor(); master.connect(comp); comp.connect(ctx.destination);
     const conv = ctx.createConvolver(), len = ctx.sampleRate * 2.4, imp = ctx.createBuffer(2, len, ctx.sampleRate);
     for (let c = 0; c < 2; c++) { const d = imp.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
@@ -122,11 +122,32 @@ const Sound = (function () {
     (loading || Promise.resolve()).then(() => { if (!man || !want) return; if (cur && cur.name === want.name && !cur.done) return; startPiece(want.name, want.then); });
   }
   function play(name, opt) { want = { name, then: opt && opt.then }; if (ctx) apply(); }
-  function setMuted(m) { muted = m; localStorage.setItem('tenka_mute', m ? '1' : '0'); if (master) master.gain.setTargetAtTime(m ? 0 : 0.6, ctx.currentTime, 0.05); button(); }
+  function setMuted(m) { muted = m; CFG.set('bgm', !m); if (master) master.gain.setTargetAtTime(m ? 0 : CFG.get('vol'), ctx.currentTime, 0.05); button(); }
+  function setVol(v) { CFG.set('vol', v); if (master && !muted) master.gain.setTargetAtTime(v, ctx.currentTime, 0.05); }
   function button() { const b = document.getElementById('btnMute'); if (b) b.textContent = muted ? '♪×' : '♪'; }
   function unlock() { if (!ctx) init().then(apply, () => {}); else if (ctx.state === 'suspended') ctx.resume(); }
   ['pointerdown', 'keydown', 'touchend'].forEach(ev => window.addEventListener(ev, unlock, { passive: true }));
   document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else ctx.resume(); });
   window.addEventListener('DOMContentLoaded', () => { const b = document.getElementById('btnMute'); if (b) { b.onclick = () => setMuted(!muted); button(); } });
-  return { play, setMuted, isMuted: () => muted, _dbg: () => ({ ctx, cur, man, n: Object.keys(bufs).length }) };
+  // ---------- 効果音（合成。あとから音源に差し替えるときは、ここだけ直す） ----------
+  let sfxBuf = null;
+  function noise(ms) { if (!sfxBuf) { sfxBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = sfxBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } const n = ctx.createBufferSource(); n.buffer = sfxBuf; n.loop = true; n._ms = ms; return n; }
+  function env(g, t, a, peak, dur) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); }
+  function tone(type, f0, f1, t, dur, peak, dest) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + dur); env(g, t, 0.004, peak, dur); o.connect(g); g.connect(dest || master); o.start(t); o.stop(t + dur + 0.05); }
+  function burst(t, dur, freq, q, peak, type) { const n = noise(), f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = type || 'bandpass'; f.frequency.value = freq; f.Q.value = q; env(g, t, 0.003, peak, dur); n.connect(f); f.connect(g); g.connect(master); n.start(t); n.stop(t + dur + 0.05); }
+  function sfx(name) {
+    if (!CFG.get('sfx') || !ctx || ctx.state !== 'running' || muted && false) return; const t = ctx.currentTime + 0.005;
+    try {
+      if (name === 'click') { tone('triangle', 1000, 600, t, 0.07, 0.25); burst(t, 0.03, 3000, 1, 0.12); }
+      else if (name === 'taiko') { tone('sine', 150, 55, t, 0.5, 0.9); burst(t, 0.12, 200, 0.8, 0.35, 'lowpass'); }
+      else if (name === 'horagai') { const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(150, t); o.frequency.linearRampToValueAtTime(205, t + 0.6); o.frequency.linearRampToValueAtTime(165, t + 1.8); f.type = 'lowpass'; f.frequency.value = 700; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.5, t + 0.25); g.gain.setValueAtTime(0.5, t + 1.3); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.0); o.connect(f); f.connect(g); g.connect(master); o.start(t); o.stop(t + 2.1); }
+      else if (name === 'clash') { burst(t, 0.18, 2200, 1.5, 0.5); tone('triangle', 1800, 900, t, 0.12, 0.2); burst(t + 0.09, 0.14, 1400, 1.2, 0.3); }
+      else if (name === 'arrow') { burst(t, 0.25, 3500, 2, 0.25, 'highpass'); }
+      else if (name === 'shot') { burst(t, 0.3, 700, 0.6, 0.7, 'lowpass'); tone('sine', 120, 40, t, 0.25, 0.6); }
+      else if (name === 'hit') { burst(t, 0.1, 400, 1, 0.4, 'lowpass'); tone('sine', 180, 70, t, 0.12, 0.4); }
+      else if (name === 'turn') { tone('sine', 150, 55, t, 0.5, 0.9); tone('sine', 150, 55, t + 0.32, 0.6, 0.8); }
+    } catch (_) {}
+  }
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('button, .chip, .tab, .sel-card')) sfx('click'); }, true);
+  return { play, setMuted, setVol, sfx, isMuted: () => muted, _dbg: () => ({ ctx, cur, man, n: Object.keys(bufs).length }) };
 })();

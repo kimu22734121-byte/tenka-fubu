@@ -1,8 +1,9 @@
 // 天下布武伝 自作武将（武将帳・作成画面・顔のパーツ・レーダーチャート）と設定
 'use strict';
 const CFG = (function () {
-  const def = { customDeath: false, entry: 'ronin' }; let c = { ...def };
+  const def = { customDeath: false, entry: 'ronin', diff: 'd3', bgm: true, vol: 0.6, sfx: true, anim: true, tut: true, duel: 'manual' }; let c = { ...def };
   try { c = { ...def, ...JSON.parse(localStorage.getItem('tenka_cfg') || '{}') }; } catch (_) {}
+  c.diff = { easy: 'd2', normal: 'd3', hard: 'd4' }[c.diff] || c.diff;
   return { get: k => c[k], set: (k, v) => { c[k] = v; try { localStorage.setItem('tenka_cfg', JSON.stringify(c)); } catch (_) {} }, get customDeath() { return !!c.customDeath; }, get entry() { return c.entry; } };
 })();
 

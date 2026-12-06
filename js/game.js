@@ -342,8 +342,8 @@ const Game = (() => {
 
   // 敵の大名の軍事：兵を集め、弱い隣国を攻める
   // 難易度：敵の積極さ・兵の増やし方・攻める条件
-  const DIFF = { easy: { att: 0.6, th: 1.7, draft: 0.7, start: 10 }, normal: { att: 1, th: 1.4, draft: 1, start: 8 }, hard: { att: 1.7, th: 1.15, draft: 1.5, start: 5 } };
-  const diff = () => DIFF[CFG.get('diff')] || DIFF.normal;
+  const DIFF = { d1: { att: 0.4, th: 2.0, draft: 0.5, start: 14 }, d2: { att: 0.7, th: 1.7, draft: 0.8, start: 10 }, d3: { att: 1, th: 1.4, draft: 1, start: 8 }, d4: { att: 1.5, th: 1.2, draft: 1.4, start: 6 }, d5: { att: 2.2, th: 1.05, draft: 1.9, start: 4 } };
+  const diff = () => DIFF[CFG.get('diff')] || DIFF.d3, diffLv = () => +(CFG.get('diff') || 'd3').slice(1);
   function aiMilitary(did, lines) {
     const own = ownedBy(did), D = diff(); let attacked = false;
     own.forEach(pr => {
@@ -381,7 +381,7 @@ const Game = (() => {
         if (state.owners[nb] === did) return;
         if (state.owners[nb] && pactOf(state.owners[nb], did)) return;
         const q = state.prov[nb], def = q.troops * (1 + q.wall / 400);
-        if (send > def * D.th) cands.push({ from: pr.id, to: nb, ratio: send / def * (1 + Math.min(0.3, q.koku / 1000000)) * (state.owners[nb] === state.player && CFG.get('diff') === 'hard' ? 1.2 : 1) });
+        if (send > def * D.th) cands.push({ from: pr.id, to: nb, ratio: send / def * (1 + Math.min(0.3, q.koku / 1000000)) * (state.owners[nb] === state.player && diffLv() >= 4 ? 1.2 : 1) });
       });
     });
     if (!cands.length) return;
@@ -580,6 +580,19 @@ const Game = (() => {
     DAIMYO.forEach(x => { if (d.cap[x.id]) x.capital = d.cap[x.id]; }); scenarioYear = d.scenarioYear || 1560;
     return state;
   }
+  // ---------- 歴史イベント ----------
+  function runEvents() {
+    state.evDone = state.evDone || []; const out = [];
+    const A = { player: state.player, owner: did => ownedBy(did).length > 0, alive: bid => { const b = BUSHO.find(x => x.id === bid); return !!b && b.status !== '死亡'; },
+      kill: bid => { const b = BUSHO.find(x => x.id === bid); if (b && b.status !== '死亡') { b.status = '死亡'; b.daimyo = null; } },
+      scale: (did, f) => ownedBy(did).forEach(pr => scaleTb(state.prov[pr.id], f)), money: (did, g) => { const o = ownedBy(did)[0]; if (o) state.prov[o.id].gold += g; },
+      gun: (did, n) => { const o = ownedBy(did)[0]; if (o) state.prov[o.id].goods['鉄砲'] += n; } };
+    EVENTS.forEach(e => {
+      if (state.evDone.includes(e.id) || e.year !== state.year || e.season !== state.season) return;
+      state.evDone.push(e.id); const effects = e.apply(A); if (effects) out.push({ id: e.id, title: e.title, text: e.text, effects });
+    });
+    return out;
+  }
   const gameResult = () => { const left = state.player ? ownedBy(state.player).length : 1; return left === 0 ? 'lose' : left === PROVINCES.length ? 'win' : null; };
   // ターン終了。報告 { year, season, lines, delta, newYear } を返す
   function endTurn() {
@@ -598,9 +611,9 @@ const Game = (() => {
         if (state.year - b.born >= 55 && Math.random() < 0.5) { b.lead = Math.max(1, b.lead - 1); if (Math.random() < 0.6) b.bu = Math.max(1, b.bu - 1); }
       });
     }
-    const delta = seasonTick(lines); s5Tick(lines); // 新しい季節に入ったときの収入・収穫・災害・寿命
+    const events = runEvents(); const delta = seasonTick(lines); s5Tick(lines); // 新しい季節に入ったときの収入・収穫・災害・寿命
     const result = gameResult();
-    return { year: state.year, season: state.season, lines, acts: state.log || [], delta, newYear, result, pending: state.pending.splice(0) };
+    return { year: state.year, season: state.season, lines, acts: state.log || [], events, delta, newYear, result, pending: state.pending.splice(0) };
   }
 
   return { SEASONS, DOMESTIC, CMD_BY_ID, state, init, ownerOf, ownedBy, vassals, canAct, idleCount, totals, affordable, preview, doCommand, exportState, importState, DIFF, transfer, ST5, relOf, pactOf, heldBy, roninNear, recruitChanceRonin, recruitRonin, foesNear, pullChance, plotChance, poach, reward, appoint, dismiss, gift, allyChance, ally, marry, breakPact, surrenderChance, surrender, sakaiRice, sakaiItem, itemBuyPrice, itemSellPrice, teaParty, captivesOf, recruitChance, recruitCaptive, releaseCaptive, executeCaptive, protectedB, endTurn, aiMilitary, result: gameResult, fmt, draft, train, buy, march, launch, startBattle, finishBattle, SIZES, troopCap, heishuAllowed, sumTb };

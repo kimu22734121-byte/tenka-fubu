@@ -422,3 +422,9 @@ body.noanim #seasonBanner { animation-duration: .6s; } body.noanim .sb-fall { di
 
 .rg { border: 1px solid rgba(90,60,30,.4); border-radius: 6px; margin: 6px 0; background: rgba(255,250,235,.5); } .rg summary { padding: 8px 10px; cursor: pointer; display: flex; justify-content: space-between; } .rg .rep { padding: 0 10px 8px 22px; }
 .bsh2 .bi { display: block; min-width: 0; } .bsh2 .nm { white-space: nowrap; width: auto; display: block; }
+
+/* 設定・チュートリアル・歴史イベント */
+body.no-anim *, body.no-anim *::before, body.no-anim *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
+#tutCard { position: fixed; left: 50%; top: 84px; transform: translateX(-50%); z-index: 70; width: min(92vw, 440px); background: #f5e9c8; border: 2px solid #8a1a14; border-radius: 8px; padding: 10px 14px 12px; box-shadow: 0 6px 24px rgba(0,0,0,.5); color: #3a2a14; }
+#tutCard b { font-family: var(--brush); font-size: 20px; color: #8a1a14; } #tutCard p { margin: 6px 0 8px; font-size: 14px; line-height: 1.6; } #tutCard div { display: flex; gap: 8px; justify-content: flex-end; }
+.ev-big { font-family: var(--brush); font-size: clamp(34px, 9vw, 54px); text-align: center; color: #8a1a14; letter-spacing: .14em; margin: 12px 0 4px; text-shadow: 0 2px 0 rgba(255,255,255,.5); } .ev-t { text-align: center; font-size: 15px; line-height: 1.7; }
