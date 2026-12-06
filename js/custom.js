@@ -8,48 +8,68 @@ const CFG = (function () {
 
 // ---------- 顔のパーツ（SVGを重ねて作る） ----------
 const Face = (function () {
-  const SKIN = '#ecc9a3', HAIR = '#1d1a1c', LINE = '#3a2a22';
-  const NAMES = { shape: ['丸顔', '面長', '角ばり', '細面'], hair: ['茶筅髷', '総髪', '坊主', '月代と髷', '若衆髷'], helm: ['なし', '烏帽子', '兜', '鉢金'], beard: ['なし', '口髭', '顎髭', '長い髭'], eye: ['切れ長', '丸い目', 'つり目', '細い目'] };
+  const SKIN = '#e9c39a', SHADE = '#a8623a', HAIR = '#17151a', LINE = '#3a2418';
+  const NAMES = { shape: ['standard', '面長', '角ばり', '細面'], hair: ['茶筅髷', '総髪', '坊主', '月代と髷', '若衆髷'], helm: ['なし', '烏帽子', '兜', '鉢金'], beard: ['なし', '口髭', '顎髭', '長い髭'], eye: ['切れ長', '丸い目', 'つり目', '細い目'] };
+  NAMES.shape[0] = '丸顔';
   const COUNT = Object.fromEntries(Object.entries(NAMES).map(([k, v]) => [k, v.length]));
-  const headPath = s => [
-    'M26 50 Q26 22 50 22 Q74 22 74 50 Q74 78 50 80 Q26 78 26 50Z',
-    'M29 46 Q29 18 50 18 Q71 18 71 46 Q71 70 62 82 Q50 90 38 82 Q29 70 29 46Z',
-    'M25 30 Q25 22 34 22 H66 Q75 22 75 30 V62 Q75 80 60 82 H40 Q25 80 25 62Z',
-    'M28 44 Q28 20 50 20 Q72 20 72 44 Q72 62 58 78 Q50 90 42 78 Q28 62 28 44Z',
-  ][s % 4];
+  const HEAD = [
+    'M27 38 Q27 19 50 19 Q73 19 73 38 L72 56 Q70 74 58 80 Q50 85 42 80 Q30 74 28 56Z',
+    'M30 34 Q30 15 50 15 Q70 15 70 34 L69 58 Q67 78 56 87 Q50 91 44 87 Q33 78 31 58Z',
+    'M26 36 Q26 19 50 19 Q74 19 74 36 L74 60 Q73 79 60 83 H40 Q27 79 26 60Z',
+    'M29 36 Q29 17 50 17 Q71 17 71 36 L69 58 Q64 76 52 87 Q50 89 48 87 Q36 76 31 58Z',
+  ];
+  let uid = 0;
   function svg(f, o) {
-    o = o || {}; const cloth = o.cloth || '#4a5a7a', gold = !!o.gold;
-    let h = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" ${o.size ? `width="${o.size}" height="${o.size}"` : ''} class="face">`;
-    h += `<rect width="100" height="100" rx="10" fill="${gold ? '#e7c978' : '#d9c9a3'}"/>`;
-    h += `<path d="M6 100 Q10 82 36 78 L50 92 L64 78 Q90 82 94 100Z" fill="${cloth}"/><path d="M36 78 L50 94 L64 78" fill="none" stroke="#f3e6c6" stroke-width="2.4"/>`;
-    h += `<rect x="42" y="72" width="16" height="16" fill="${SKIN}" stroke="${LINE}" stroke-width=".8"/>`;
-    const helm = f.helm | 0, hair = f.hair | 0;
-    // 後ろ髪
-    if (hair === 1 && helm !== 2) h += `<path d="M24 40 Q18 70 26 88 L36 80 Z M76 40 Q82 70 74 88 L64 80Z" fill="${HAIR}"/>`;
-    if (hair === 4 && helm !== 2) h += `<path d="M62 24 Q92 22 88 56 Q84 40 70 34Z" fill="${HAIR}"/>`;
-    h += `<circle cx="25" cy="52" r="4.5" fill="${SKIN}" stroke="${LINE}" stroke-width=".8"/><circle cx="75" cy="52" r="4.5" fill="${SKIN}" stroke="${LINE}" stroke-width=".8"/>`;
-    h += `<path d="${headPath(f.shape | 0)}" fill="${SKIN}" stroke="${LINE}" stroke-width="1"/>`;
-    // 髪・月代
-    if (helm !== 2) {
-      if (hair === 0) h += `<path d="M27 40 Q28 20 50 20 Q72 20 73 40 Q70 30 50 29 Q30 30 27 40Z" fill="${HAIR}"/><path d="M50 22 Q62 6 74 12 Q66 18 58 26Z" fill="${HAIR}"/>`;
-      if (hair === 1) h += `<path d="M26 44 Q24 18 50 18 Q76 18 74 44 Q70 28 50 27 Q30 28 26 44Z" fill="${HAIR}"/>`;
-      if (hair === 3) h += `<path d="M26 44 Q26 28 36 24 Q40 36 38 44Z M74 44 Q74 28 64 24 Q60 36 62 44Z" fill="${HAIR}"/><path d="M44 24 Q50 8 58 20Z" fill="${HAIR}"/><path d="M36 25 Q50 21 64 25" fill="none" stroke="#2a2a30" stroke-width="1"/>`;
-      if (hair === 4) h += `<path d="M27 42 Q27 19 50 19 Q73 19 73 42 Q68 27 50 26 Q32 27 27 42Z" fill="${HAIR}"/><circle cx="68" cy="22" r="4" fill="${HAIR}"/>`;
-      if (hair === 2) h += `<path d="M28 38 Q50 14 72 38 Q50 22 28 38Z" fill="#8a7a70" opacity=".35"/>`;
+    o = o || {}; const cloth = o.cloth || '#4a5a7a', gold = !!o.gold, id = 'fc' + (++uid);
+    const shape = (f.shape | 0) % 4, helm = f.helm | 0, hair = f.hair | 0, eye = f.eye | 0, bd = f.beard | 0, head = HEAD[shape];
+    let h = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" ${o.size ? `width="${o.size}" height="${o.size}"` : ''} class="face"><defs><clipPath id="${id}"><path d="${head}"/></clipPath></defs>`;
+    h += `<rect width="100" height="100" rx="10" fill="${gold ? '#e3c36e' : '#cdbf9c'}"/><rect width="100" height="100" rx="10" fill="rgba(255,255,255,.12)"/>`;
+    // 肩衣または具足
+    if (helm === 2) {
+      h += `<path d="M2 100 Q6 82 28 77 L42 73 H58 L72 77 Q94 82 98 100Z" fill="#23232b"/>`;
+      for (let i = 0; i < 4; i++) h += `<path d="M${10 + i * 2} ${86 + i * 4} H${90 - i * 2}" stroke="${cloth}" stroke-width="2.4" opacity=".9"/>`;
+      h += `<path d="M2 100 L4 84 L22 80 L24 100Z M98 100 L96 84 L78 80 L76 100Z" fill="#2c2c36" stroke="#c9a24a" stroke-width="1.2"/><path d="M40 73 L50 90 L60 73" fill="none" stroke="#c9a24a" stroke-width="2"/>`;
+    } else {
+      h += `<path d="M2 100 Q6 82 28 77 L42 73 H58 L72 77 Q94 82 98 100Z" fill="${cloth}"/><path d="M2 100 Q4 90 10 85 M98 100 Q96 90 90 85" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="2"/>`;
+      h += `<path d="M30 78 L44 100 M70 78 L56 100" stroke="rgba(0,0,0,.22)" stroke-width="1.4"/><path d="M40 73 L50 90 L60 73" fill="#f1e6cc" stroke="#d9c9a3" stroke-width="1"/><path d="M42 73 L50 86 L58 73" fill="#d5b88a"/>`;
     }
-    // 眉・目・鼻・口
-    const ey = { 0: ['M33 50 Q38 46 44 50 Q38 52 33 50Z', 'M56 50 Q62 46 67 50 Q62 52 56 50Z'], 1: ['M35 50 a4 4 0 1 0 .1 0Z', 'M57 50 a4 4 0 1 0 .1 0Z'], 2: ['M33 52 L44 47 L44 50 L35 53Z', 'M67 52 L56 47 L56 50 L65 53Z'], 3: ['M33 50 H44', 'M56 50 H67'] }[f.eye | 0];
-    if ((f.eye | 0) === 3) h += `<path d="${ey[0]} ${ey[1]}" stroke="#1a1214" stroke-width="2.4" stroke-linecap="round"/>`; else h += `<path d="${ey[0]}" fill="#fff" stroke="#1a1214" stroke-width="1.2"/><path d="${ey[1]}" fill="#fff" stroke="#1a1214" stroke-width="1.2"/><circle cx="39" cy="49.4" r="2.1" fill="#1a1214"/><circle cx="61" cy="49.4" r="2.1" fill="#1a1214"/>`;
-    h += `<path d="M31 44 L45 ${(f.eye | 0) === 2 ? 40 : 43}M69 44 L55 ${(f.eye | 0) === 2 ? 40 : 43}" stroke="#1d1a1c" stroke-width="2.4" stroke-linecap="round"/>`;
-    h += `<path d="M50 52 L47 62 Q50 64 53 62" fill="none" stroke="${LINE}" stroke-width="1.1"/><path d="M44 70 Q50 72 56 70" fill="none" stroke="#8a4a3a" stroke-width="1.6" stroke-linecap="round"/>`;
-    const bd = f.beard | 0;
-    if (bd === 1 || bd === 3) h += `<path d="M38 66 Q44 62 50 65 Q56 62 62 66 Q56 68 50 67 Q44 68 38 66Z" fill="${HAIR}"/>`;
-    if (bd === 2) h += `<path d="M44 76 Q50 90 56 76 Q50 80 44 76Z" fill="${HAIR}"/>`;
-    if (bd === 3) h += `<path d="M30 62 Q32 84 50 92 Q68 84 70 62 Q64 78 50 80 Q36 78 30 62Z" fill="${HAIR}"/>`;
+    h += `<path d="M41 62 H59 V78 Q50 86 41 78Z" fill="${SKIN}" stroke="${LINE}" stroke-width=".8"/><path d="M41 74 Q50 84 59 74 V78 Q50 86 41 78Z" fill="rgba(90,40,20,.35)"/>`;
+    // 後ろ髪
+    if (hair === 1 && helm !== 2) h += `<path d="M24 38 Q17 68 25 90 L36 82 Q28 62 30 44Z M76 38 Q83 68 75 90 L64 82 Q72 62 70 44Z" fill="${HAIR}"/>`;
+    if (hair === 4 && helm !== 2) h += `<path d="M60 22 Q94 18 90 60 Q86 40 70 34Z" fill="${HAIR}"/>`;
+    h += `<path d="M26 46 Q20 50 24 58 Q27 60 28 56Z M74 46 Q80 50 76 58 Q73 60 72 56Z" fill="${SKIN}" stroke="${LINE}" stroke-width=".8"/>`;
+    h += `<path d="${head}" fill="${SKIN}"/>`;
+    // 陰影：右側と顎、額のつや
+    h += `<g clip-path="url(#${id})"><path d="M60 10 H86 V96 H50 Q68 70 66 52 Q66 30 60 10Z" fill="${SHADE}" opacity=".2"/><path d="M20 70 Q50 98 80 70 V100 H20Z" fill="${SHADE}" opacity=".22"/><path d="M34 22 Q50 14 66 22 Q50 26 34 22Z" fill="#fff" opacity=".22"/><path d="M33 56 Q35 66 42 74" fill="none" stroke="${SHADE}" stroke-width="1.2" opacity=".35"/><path d="M67 56 Q65 66 58 74" fill="none" stroke="${SHADE}" stroke-width="1.2" opacity=".35"/></g>`;
+    h += `<path d="${head}" fill="none" stroke="${LINE}" stroke-width="1.1"/>`;
+    // 髪・月代
+    if (helm !== 2 && helm !== 1) {
+      if (hair === 0) h += `<path d="M26 42 Q23 17 50 15 Q77 17 74 42 Q73 31 66 26 Q50 21 34 26 Q27 31 26 42Z" fill="${HAIR}"/><path d="M36 25 Q50 20 64 25 Q60 31 50 31 Q40 31 36 25Z" fill="#aab4c8" opacity=".55"/><path d="M52 21 Q58 6 74 7 Q72 14 64 17 Q60 20 58 24Z" fill="${HAIR}"/><path d="M60 14 L70 10" stroke="#555" stroke-width=".8"/>`;
+      if (hair === 1) h += `<path d="M26 44 Q23 16 50 15 Q77 16 74 44 Q72 28 62 24 Q50 20 38 24 Q28 28 26 44Z" fill="${HAIR}"/><path d="M36 22 Q50 17 64 22 Q50 20 36 22Z" fill="#fff" opacity=".25"/>`;
+      if (hair === 3) h += `<path d="M26 44 Q24 28 34 22 Q38 34 36 46Z M74 44 Q76 28 66 22 Q62 34 64 46Z" fill="${HAIR}"/><path d="M36 22 Q50 18 64 22 Q60 28 50 28 Q40 28 36 22Z" fill="#aab4c8" opacity=".5"/><path d="M42 21 Q50 4 60 19Z" fill="${HAIR}"/><path d="M44 19 Q50 12 58 18" stroke="#444" stroke-width=".7" fill="none"/>`;
+      if (hair === 4) h += `<path d="M27 42 Q25 16 50 16 Q75 16 73 42 Q70 27 50 24 Q30 27 27 42Z" fill="${HAIR}"/><circle cx="67" cy="20" r="4.4" fill="${HAIR}"/>`;
+      if (hair === 2) h += `<path d="M28 38 Q50 12 72 38 Q50 20 28 38Z" fill="#6a6470" opacity=".38"/>`;
+    }
+    // 眉・目・鼻・口（鋭い目つきと濃い眉で凛々しく）
+    const up = eye === 2 ? 2.4 : 1;
+    h += `<path d="M28 ${40 - up} Q38 ${36 - up} 48 ${43} Q38 ${40} 28 ${43.5 - up}Z M72 ${40 - up} Q62 ${36 - up} 52 ${43} Q62 ${40} 72 ${43.5 - up}Z" fill="${HAIR}"/>`;
+    const E = (m) => { // m=1 左, -1 右（中心50に対して対称）
+      const X = x => 50 + m * (50 - x);
+      if (eye === 3) return `<path d="M${X(31)} 50 Q${X(38)} 47 ${X(46)} 50" fill="none" stroke="#120d0e" stroke-width="2.6" stroke-linecap="round"/>`;
+      if (eye === 1) return `<path d="M${X(32)} 50 Q${X(39)} 43.5 ${X(46)} 49 Q${X(39)} 54 ${X(32)} 50Z" fill="#fbf6ec" stroke="#120d0e" stroke-width="1.3"/><circle cx="${X(39.5)}" cy="48.8" r="3" fill="#2a1a14"/><circle cx="${X(39.5)}" cy="48.8" r="1.4" fill="#000"/><circle cx="${X(40.6)}" cy="47.6" r=".8" fill="#fff"/><path d="M${X(32)} 49.6 Q${X(39)} 43 ${X(46.5)} 48.6" fill="none" stroke="#120d0e" stroke-width="2"/>`;
+      const o2 = eye === 2 ? -2.2 : 0;
+      return `<path d="M${X(31)} ${51 + o2} Q${X(39)} 47.2 ${X(47)} 49.8 Q${X(39)} 51.8 ${X(31)} ${51 + o2}Z" fill="#fbf6ec" stroke="#120d0e" stroke-width="1"/><circle cx="${X(40)}" cy="49.4" r="2.7" fill="#2a1a14"/><circle cx="${X(40)}" cy="49.4" r="1.3" fill="#000"/><circle cx="${X(40.9)}" cy="48.6" r=".7" fill="#fff"/><path d="M${X(30)} ${51.4 + o2} Q${X(39)} 45.6 ${X(48)} 49.8" fill="none" stroke="#120d0e" stroke-width="2.3" stroke-linecap="round"/><path d="M${X(33)} 52.6 Q${X(40)} 54 ${X(46)} 51" fill="none" stroke="${SHADE}" stroke-width=".8" opacity=".6"/>`;
+    };
+    h += E(1) + E(-1);
+    h += `<path d="M49.2 47 Q47.4 56 46 60.5" fill="none" stroke="${SHADE}" stroke-width="1.3" opacity=".7"/><path d="M44 62.5 Q50 66.5 56 62.5" fill="none" stroke="${LINE}" stroke-width="1.2"/><circle cx="46.8" cy="63" r=".9" fill="#5a2a1a"/><circle cx="53.2" cy="63" r=".9" fill="#5a2a1a"/><path d="M52.5 50 Q55 58 54.5 62" fill="none" stroke="${SHADE}" stroke-width="1" opacity=".35"/>`;
+    h += `<path d="M42.5 70.4 Q50 68.6 57.5 70.4" fill="none" stroke="#6a2a22" stroke-width="2" stroke-linecap="round"/><path d="M44.5 73.6 Q50 75.2 55.5 73.6" fill="none" stroke="${SHADE}" stroke-width="1" opacity=".6"/><path d="M42.4 70.2 Q41.6 71.4 42.6 72" fill="none" stroke="#6a2a22" stroke-width="1"/><path d="M57.6 70.2 Q58.4 71.4 57.4 72" fill="none" stroke="#6a2a22" stroke-width="1"/>`;
+    if (bd === 1 || bd === 3) h += `<path d="M36 66.6 Q43 62.6 50 66 Q57 62.6 64 66.6 Q58 69 50 68 Q42 69 36 66.6Z" fill="${HAIR}"/>`;
+    if (bd === 2) h += `<path d="M43 75.5 Q50 93 57 75.5 Q50 80 43 75.5Z" fill="${HAIR}"/>`;
+    if (bd === 3) h += `<path d="M29 58 Q30 84 50 94 Q70 84 71 58 Q65 80 50 82 Q35 80 29 58Z" fill="${HAIR}"/>`;
     // かぶりもの
-    if (helm === 1) h += `<path d="M30 30 Q32 6 50 6 Q68 6 70 30 Q50 24 30 30Z" fill="#14141a" stroke="#555" stroke-width=".8"/><path d="M32 29 Q50 25 68 29" fill="none" stroke="#c9a24a" stroke-width="1.4"/>`;
-    if (helm === 2) h += `<path d="M24 44 Q22 10 50 8 Q78 10 76 44 L70 40 Q50 28 30 40Z" fill="#26262d" stroke="#c9a24a" stroke-width="1.4"/><path d="M22 40 L14 56 L30 48Z M78 40 L86 56 L70 48Z" fill="#2c2c36" stroke="#c9a24a" stroke-width="1"/><path d="M50 10 Q40 -2 28 2 Q38 6 46 14Z M50 10 Q60 -2 72 2 Q62 6 54 14Z" fill="#d2a845"/><path d="M30 38 Q50 32 70 38" fill="none" stroke="#b8321f" stroke-width="2.2"/>`;
-    if (helm === 3) h += `<path d="M27 40 Q50 32 73 40 L72 34 Q50 26 28 34Z" fill="#f4ecd8" stroke="#888" stroke-width=".6"/><rect x="36" y="31" width="28" height="9" rx="2" fill="#8a8e96" stroke="#444" stroke-width=".8"/>`;
+    if (helm === 1) h += `<path d="M28 31 Q28 3 50 3 Q72 3 72 31 Q50 25 28 31Z" fill="#101016" stroke="#52525c" stroke-width=".9"/><path d="M30 30 Q50 26 70 30" fill="none" stroke="#c9a24a" stroke-width="1.5"/><path d="M42 5 Q50 2 58 5" stroke="#555" stroke-width=".8" fill="none"/><path d="M28 31 Q22 36 24 48 M72 31 Q78 36 76 48" stroke="#c9a24a" stroke-width="1" fill="none"/>`;
+    if (helm === 2) h += `<path d="M22 46 Q20 8 50 5 Q80 8 78 46 L72 41 Q50 28 28 41Z" fill="#23232b" stroke="#c9a24a" stroke-width="1.5"/><path d="M26 30 Q50 14 74 30" fill="none" stroke="#3a3a46" stroke-width="2"/><path d="M20 40 L10 58 L28 50Z M80 40 L90 58 L72 50Z" fill="#2c2c36" stroke="#c9a24a" stroke-width="1.1"/><path d="M50 8 Q36 -4 22 4 Q34 8 44 16Z M50 8 Q64 -4 78 4 Q66 8 56 16Z" fill="#dcb04a" stroke="#8a6a22" stroke-width=".6"/><path d="M28 39 Q50 31 72 39" fill="none" stroke="${cloth}" stroke-width="2.6"/><path d="M30 42 L24 56 M70 42 L76 56" stroke="${cloth}" stroke-width="2" opacity=".8"/>`;
+    if (helm === 3) h += `<path d="M26 39 Q50 30 74 39 L73 33 Q50 24 27 33Z" fill="#f4ecd8" stroke="#9a9a9a" stroke-width=".6"/><path d="M34 31 Q50 27 66 31 L65 40 H35Z" fill="#8a8e96" stroke="#3c3c44" stroke-width="1"/><circle cx="50" cy="35.5" r="2" fill="#c9a24a"/><path d="M74 36 Q86 38 88 52" fill="none" stroke="#f4ecd8" stroke-width="2.4"/>`;
     return h + '</svg>';
   }
   const hashN = s => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
