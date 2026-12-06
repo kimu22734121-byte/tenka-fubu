@@ -379,3 +379,10 @@ body.noanim #seasonBanner { animation-duration: .6s; } body.noanim .sb-fall { di
 .cfm { margin: 8px 0 12px; border: 1px solid #8a6a3a; border-radius: 6px; background: rgba(255,250,235,.55); }
 .cfm-r { display: flex; justify-content: space-between; gap: 12px; padding: 8px 10px; border-bottom: 1px dotted rgba(90,60,30,.35); font-size: 15px; }
 .cfm-r:last-child { border-bottom: 0; } .cfm-r b { text-align: right; } .cfm-r.minus b { color: #9a2a14; }
+
+/* 捕虜 */
+.cap { border: 1px solid #8a6a3a; border-radius: 6px; padding: 8px 10px; margin: 8px 0; background: rgba(255,250,235,.55); }
+.cap .nm b { font-size: 17px; } .cap .nm small { margin-left: 8px; opacity: .75; }
+.cap-i { font-size: 13px; margin: 4px 0; } .cap-i b { color: #9a2a14; font-size: 16px; }
+.cap-b { display: flex; gap: 8px; margin-top: 6px; } .cap-b .fuda { flex: 1; }
+.cap .abl { display: flex; gap: 14px; margin: 4px 0; } .cap .abl div { display: flex; flex-direction: column; align-items: center; font-size: 12px; }

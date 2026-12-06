@@ -216,7 +216,46 @@ const Game = (() => {
   function applyFate(b, f, captor, from, rep) {
     const name = b.name;
     if (f === 'dead') { b.status = '死亡'; b.daimyo = null; rep.dead.push(name); }
-    else if (f === 'captive') { if (captor) { b.status = '捕虜'; b.daimyo = captor; rep.captured.push(name); } else { b.status = '浪人'; b.daimyo = null; } }
+    else if (f === 'captive') { if (captor) { b.orig = b.daimyo; b.status = '捕虜'; b.daimyo = captor; b.prov = holdPid || b.prov; b.tries = 0; rep.captured.push(name); if (rep.capIds) rep.capIds.push(b.id); } else { b.status = '浪人'; b.daimyo = null; } }
+  }
+  let holdPid = null;
+  // ---------- 捕虜 ----------
+  const protectedB = b => b.id === 'oda_nobunaga' || b.custom;
+  const captivesOf = did => BUSHO.filter(b => b.status === '捕虜' && b.daimyo === did);
+  const leaderMi = did => Math.max(40, ...BUSHO.filter(b => b.status === '仕官中' && b.daimyo === did).map(b => b.mi));
+  // 登用に応じる確率（忠誠が高い武将ほど応じにくい。魅力の高い主君、野心のある武将、主家が滅びた武将は応じやすい）
+  function recruitChance(b, did) {
+    const homeAlive = b.orig && ownedBy(b.orig).length > 0;
+    let c = 0.88 - (b.loyalty || 70) / 115 + (leaderMi(did) - 55) / 160 + ({ '高': 0.15, '中': 0.05, '低': 0 }[b.ambition] || 0) + (homeAlive ? 0 : 0.35) - (b.tries || 0) * 0.1;
+    return clamp(c, 0.03, 0.95);
+  }
+  function backHome(b, did, held) { const to = did && nearestOwned(did, held || b.prov); if (to) { b.status = '仕官中'; b.daimyo = did; b.prov = to; } else { b.status = '浪人'; b.daimyo = null; } }
+  function recruitCaptive(bid) {
+    const me = state.player, b = BUSHO.find(x => x.id === bid); if (!b || b.status !== '捕虜' || b.daimyo !== me) return { ok: false, msg: '登用できない' };
+    const c = recruitChance(b, me);
+    if (Math.random() < c) { const orig = b.orig; backHome(b, me, b.prov); b.loyalty = clamp(55 + Math.round((leaderMi(me) - 60) / 4), 40, 80); b.orig = null; return { ok: true, msg: `${b.name}が登用に応じた！ 家臣に加わった（${PROVINCE_BY_ID[b.prov].name}）` }; }
+    b.tries = (b.tries || 0) + 1; return { ok: false, msg: `${b.name}は「たとえ首を刎ねられようとも、二君にはつかえぬ」と断った（次は応じにくくなる）` };
+  }
+  function releaseCaptive(bid) {
+    const me = state.player, b = BUSHO.find(x => x.id === bid); if (!b || b.status !== '捕虜' || b.daimyo !== me) return { ok: false, msg: '解放できない' };
+    const o = b.orig; backHome(b, o, b.prov); b.orig = null; return { ok: true, msg: `${b.name}を解放した。${b.status === '仕官中' ? DAIMYO_BY_ID[b.daimyo].name + '家へ帰っていった' : '浪人となって去った'}` };
+  }
+  function executeCaptive(bid) {
+    const me = state.player, b = BUSHO.find(x => x.id === bid); if (!b || b.status !== '捕虜' || b.daimyo !== me) return { ok: false, msg: '処断できない' };
+    if (protectedB(b)) return { ok: false, msg: `${b.name}は、天下に名の知れた者。討つことはできない` };
+    b.status = '死亡'; b.daimyo = null; b.orig = null; return { ok: true, msg: `${b.name}を処断した` };
+  }
+  // 敵の大名が持つ捕虜は、毎季節に自動で片づける
+  function aiCaptives(lines) {
+    const me = state.player;
+    BUSHO.filter(b => b.status === '捕虜' && b.daimyo && b.daimyo !== me).forEach(b => {
+      const did = b.daimyo, mine = b.orig === me, dn = DAIMYO_BY_ID[did].name;
+      if (!ownedBy(did).length) { backHome(b, b.orig, b.prov); b.orig = null; return; }
+      if (Math.random() < recruitChance(b, did) * 0.6) { backHome(b, did, b.prov); b.orig = null; b.loyalty = 55; if (mine) lines.push({ kind: 'news', text: `捕らわれていた${b.name}が${dn}家に仕えた` }); return; }
+      const r = Math.random();
+      if (r < 0.5 || protectedB(b)) { const o = b.orig; backHome(b, o, b.prov); b.orig = null; if (mine) lines.push({ kind: 'news', text: b.status === '仕官中' ? `${b.name}が${dn}家から解放され、戻ってきた！` : `${b.name}が解放されたが、行方知れずとなった` }); }
+      else { b.status = '死亡'; b.daimyo = null; b.orig = null; if (mine) lines.push({ kind: 'death', text: `${b.name}が${dn}家に処刑された` }); }
+    });
   }
   function flee(b, did, from, rep) {
     const to = did && nearestOwned(did, from);
@@ -237,8 +276,8 @@ const Game = (() => {
   // 合戦の結果を反映して報告を作る
   function finishBattle(ctx, res) {
     const { did, fromPid, toPid, defDid, dVass } = ctx;
-    const from = state.prov[fromPid], to = state.prov[toPid];
-    const rep = { win: res.win, days: res.days, from: fromPid, to: toPid, attacker: did, defender: defDid, notes: res.notes.slice(), dead: [], captured: [], fled: [], taken: false, retreat: !!res.retreat,
+    holdPid = toPid; const from = state.prov[fromPid], to = state.prov[toPid];
+    const rep = { capIds: [], win: res.win, days: res.days, from: fromPid, to: toPid, attacker: did, defender: defDid, notes: res.notes.slice(), dead: [], captured: [], fled: [], taken: false, retreat: !!res.retreat,
       a: res.A.map(u => ({ name: u.b.name, type: u.type, n0: u.n0, n: u.n })), d: res.D.map(u => ({ name: u.b.name, type: u.type, n0: u.n0, n: u.n })) };
     rep.aLost = res.A.reduce((s, u) => s + u.n0 - u.n, 0); rep.dLost = res.D.reduce((s, u) => s + u.n0 - u.n, 0);
     // 攻め手の武将
@@ -275,7 +314,7 @@ const Game = (() => {
   function eliminate(did, lostPid, rep) {
     const d = DAIMYO_BY_ID[did], left = ownedBy(did);
     if (left.length) { if (d.capital === lostPid) d.capital = left[0].id; return; }
-    rep.fallen = d.name;
+    rep.fallen = d.name; captivesOf(did).forEach(b => { backHome(b, b.orig, lostPid); b.orig = null; });
     BUSHO.forEach(b => { if (b.daimyo === did && b.status === '仕官中') { b.status = '浪人'; b.daimyo = null; } });
   }
   // プレイヤー用の出兵。list=[{bid,type,n}]
@@ -339,6 +378,7 @@ const Game = (() => {
   function endTurn() {
     const lines = [];
     Object.keys(DAIMYO_BY_ID).forEach(did => { if (did !== state.player && ownedBy(did).length) { aiMilitary(did, lines); aiDomestic(did); } });
+    aiCaptives(lines);
     state.acted = new Set();
     state.turn++;
     state.season = (state.season + 1) % 4;
@@ -355,5 +395,5 @@ const Game = (() => {
     return { year: state.year, season: state.season, lines, delta, newYear, result, pending: state.pending.splice(0) };
   }
 
-  return { SEASONS, DOMESTIC, CMD_BY_ID, state, init, ownerOf, ownedBy, vassals, canAct, idleCount, totals, affordable, preview, doCommand, transfer, endTurn, aiMilitary, result: gameResult, fmt, draft, train, buy, march, launch, startBattle, finishBattle, SIZES, troopCap, heishuAllowed, sumTb };
+  return { SEASONS, DOMESTIC, CMD_BY_ID, state, init, ownerOf, ownedBy, vassals, canAct, idleCount, totals, affordable, preview, doCommand, transfer, captivesOf, recruitChance, recruitCaptive, releaseCaptive, executeCaptive, protectedB, endTurn, aiMilitary, result: gameResult, fmt, draft, train, buy, march, launch, startBattle, finishBattle, SIZES, troopCap, heishuAllowed, sumTb };
 })();
