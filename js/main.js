@@ -172,19 +172,27 @@
   // ---------- 大名選択 ----------
   let pick = null;
   const stars = n => '★'.repeat(n) + `<i>${'★'.repeat(5 - n)}</i>`;
+  const kokuOf = did => (scenario.owners[did] || []).reduce((s, id) => s + PROVINCE_BY_ID[id].koku, 0) / 10000;
+  // 紹介文がない小勢力は、国力から難しさと文を作る
+  function infoOf(d) {
+    if (DAIMYO_INTRO[d.id]) return DAIMYO_INTRO[d.id];
+    const k = kokuOf(d.id), n = scenario.owners[d.id].length, cap = PROVINCE_BY_ID[d.capital];
+    return { level: k >= 100 ? 2 : k >= 50 ? 3 : k >= 25 ? 4 : 5, title: `${d.capital}の${n > 1 ? '勢力' : '小勢力'}`,
+      text: `${scenario.owners[d.id].join('・')}を治める${k < 25 ? '小さな' : ''}勢力。${cap.coastal ? '海に面した本拠から' : '内陸の本拠から'}、国を育てて天下をうかがう。` };
+  }
   function buildSelect() {
-    const list = DAIMYO.filter(d => d.player);
-    $('selGrid').innerHTML = list.map(d => {
-      const n = scenario.owners[d.id].length, info = DAIMYO_INTRO[d.id];
-      return `<button class="sel-card" data-d="${d.id}">${monSvg(d, 64)}<b>${esc(d.name)}</b><small>${esc(info.title)}</small><span class="stars">${stars(info.level)}</span><small>${n}国</small></button>`;
-    }).join('');
+    const all = DAIMYO.filter(d => (scenario.owners[d.id] || []).length);
+    const big = all.filter(d => d.player), small = all.filter(d => !d.player).sort((a, b) => kokuOf(b.id) - kokuOf(a.id));
+    const card = d => { const n = scenario.owners[d.id].length, info = infoOf(d);
+      return `<button class="sel-card" data-d="${d.id}">${monSvg(d, 64)}<b>${esc(d.name)}</b><small>${esc(info.title)}</small><span class="stars">${stars(info.level)}</span><small>${n}国・${kokuOf(d.id).toFixed(0)}万石</small></button>`; };
+    $('selGrid').innerHTML = big.map(card).join('') + '<div class="sel-sep">小さな勢力（むずかしいが、育てがいがある）</div>' + small.map(card).join('');
     $('selGrid').querySelectorAll('.sel-card').forEach(c => c.onclick = () => selectDaimyo(c.getAttribute('data-d')));
     $('selDetail').innerHTML = '<div class="sel-empty">大名をタップして、くわしく見る</div>';
   }
   function selectDaimyo(did) {
     pick = did;
     $('selGrid').querySelectorAll('.sel-card').forEach(c => c.classList.toggle('on', c.getAttribute('data-d') === did));
-    const d = DAIMYO_BY_ID[did], info = DAIMYO_INTRO[did], ps = scenario.owners[did];
+    const d = DAIMYO_BY_ID[did], info = infoOf(d), ps = scenario.owners[did];
     const bs = BUSHO.filter(b => b.daimyo === did).sort((a, b) => power(b) - power(a));
     const koku = ps.reduce((s, id) => s + PROVINCE_BY_ID[id].koku, 0) / 10000;
     $('selDetail').innerHTML = `<div class="sd-main"><div class="sd-name">${esc(d.name)}家　<span class="stars" style="font-size:14px">難しさ ${stars(info.level)}</span></div>

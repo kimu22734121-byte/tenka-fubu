@@ -111,7 +111,7 @@ const Game = (() => {
       if (p.food < 0) { p.food = 0; p.troops = Math.round(p.troops * 0.96); p.loyalty = clamp(p.loyalty - 3, 0, 100); note(pr.id, `${pr.name}：兵糧が尽き、兵が逃げ出した`); }
       // 収入
       const mood = p.loyalty < 30 ? 0.7 : p.loyalty < 50 ? 0.9 : 1;
-      if (s === 1 || s === 3) p.gold += Math.round(p.koku / 10000 * (2 + p.comm / 12) * mood);
+      if (s === 1 || s === 3) p.gold += Math.round((p.koku / 10000 * (5 + p.comm / 5) + 150) * mood);
       if (s === 2) p.food += Math.round(p.koku * 0.012 * mood);
       // 兵と民
       p.troops += Math.round(p.troops * 0.01 * (p.loyalty / 100));

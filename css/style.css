@@ -242,3 +242,5 @@ body.noanim #seasonBanner { animation-duration: .6s; } body.noanim .sb-fall { di
 @media (max-width: 560px) { .sel-head b { font-size: 24px; } .sel-grid { grid-template-columns: repeat(2, 1fr); } .sel-card b { font-size: 21px; }
   .sel-detail { gap: 6px; min-height: 0; } .sel-detail p { font-size: 12px; } .sel-detail .sd-name { font-size: 22px; } .sel-detail .sd-btns { width: 100%; justify-content: flex-end; } }
 @media (orientation: landscape) and (max-height: 520px) { .sel-grid { grid-template-columns: repeat(4, 1fr); padding: 8px; gap: 8px; } .sel-card { padding: 6px; } .sel-detail { min-height: 0; padding-top: 6px; } .sel-head { padding-top: 6px; padding-bottom: 4px; } .sel-head b { font-size: 22px; } }
+
+.sel-sep { grid-column: 1 / -1; margin-top: 6px; padding-bottom: 4px; border-bottom: 1px solid rgba(201,162,74,.5); color: var(--gold2); font-size: 13px; letter-spacing: .2em; }
