@@ -121,13 +121,18 @@
         return `<button class="cmdbtn" data-c="${c.id}" ${ok ? '' : 'disabled'}><span class="ic">${c.icon}</span><b>${c.name}</b><span class="cost">${cost}</span><span class="ds">${c.desc}（${c.stat}）${who ? `<em>予想：${pv}</em>` : ''}</span></button>`;
       }).join('')}</div>
       <div class="sec">隣国から送ってもらう（命令は使わない）</div>
-      ${(() => { const ns = PROVINCE_BY_ID[pid].neighbors.filter(n => game.owners[n] === game.player); return ns.length ? ns.map(n => `<div class="xfer"><b>${esc(PROVINCE_BY_ID[n].name)}</b><small>金 ${fmt(game.prov[n].gold)}・兵糧 ${fmt(game.prov[n].food)}</small>${[['gold','金'],['food','兵糧']].map(([k, l]) => [1000, 5000, 'all'].map(a => `<button class="xbtn" data-x="${n}|${k}|${a}">${l}${a === 'all' ? '全部' : fmt(a)}</button>`).join('')).join('')}</div>`).join('') : '<div class="note">隣り合う自国がない。</div>'; })()}
+      ${(() => { const ns = PROVINCE_BY_ID[pid].neighbors.filter(n => game.owners[n] === game.player); return ns.length ? ns.map(n => `<div class="xfer"><b>${esc(PROVINCE_BY_ID[n].name)}</b><small>金 ${fmt(game.prov[n].gold)}・兵糧 ${fmt(game.prov[n].food)}</small>${[['gold','金'],['food','兵糧']].map(([k, l]) => [1000, 5000, 'all'].map(a => `<button class="xbtn" data-x="${n}|${k}|${a}">${l}${a === 'all' ? '全部' : fmt(a)}</button>`).join('') + `<input type="number" inputmode="numeric" min="1" class="numin" data-xin="${n}|${k}" placeholder="${l}の数"><button class="xbtn" data-xgo="${n}|${k}">送る</button>`).join('')}</div>`).join('') : '<div class="note">隣り合う自国がない。</div>'; })()}
       ${free.length ? '' : '<div class="note">この国の武将は、みな命令を出し終えた。ターンを終えるとまた命令できる。</div>'}`;
     const body = showSheet(`内政　${p.name}`, `金 ${fmt(st.gold)}　兵糧 ${fmt(st.food)}`, html, true);
     body.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { nai.bid = b.getAttribute('data-b'); nai.msg = null; renderNaisei(); });
     body.querySelectorAll('[data-x]').forEach(b => b.onclick = () => {
       const [n, k, a] = b.getAttribute('data-x').split('|');
       const r = Game.transfer(n, pid, k, a === 'all' ? Infinity : +a);
+      nai.msg = r.msg; nai.ok = r.ok; renderNaisei(); refresh();
+    });
+    body.querySelectorAll('[data-xgo]').forEach(b => b.onclick = () => {
+      const key = b.getAttribute('data-xgo'), [n, k] = key.split('|'), v = Math.floor(+body.querySelector(`[data-xin="${key}"]`).value);
+      const r = v > 0 ? Game.transfer(n, pid, k, v) : { ok: false, msg: '数を入れてください' };
       nai.msg = r.msg; nai.ok = r.ok; renderNaisei(); refresh();
     });
     body.querySelectorAll('[data-c]').forEach(b => b.onclick = () => {

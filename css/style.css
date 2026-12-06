@@ -356,3 +356,6 @@ body.noanim #seasonBanner { animation-duration: .6s; } body.noanim .sb-fall { di
 .xfer { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 6px 0; border-bottom: 1px dotted rgba(90,60,30,.35); }
 .xfer b { min-width: 3.5em; } .xfer small { flex-basis: 100%; opacity: .75; }
 .xbtn { padding: 6px 9px; font-size: 13px; border: 1px solid #8a6a3a; background: #f3e6c6; color: #3a2a14; border-radius: 4px; cursor: pointer; }
+
+.numgo { display: inline-flex; gap: 4px; align-items: center; margin-left: 4px; }
+.numin { width: 5.5em; padding: 6px; font-size: 16px; border: 1px solid #8a6a3a; border-radius: 4px; background: #fffaf0; color: #3a2a14; }

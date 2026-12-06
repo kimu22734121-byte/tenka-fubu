@@ -48,10 +48,11 @@ const MilitaryUI = (() => {
       const why = !ok ? (h.since && ui.game.year < h.since ? `${h.since}年（鉄砲伝来）から` : '海沿いの国だけ') : '';
       const stock = h.needs ? `<small>${h.needs} 在庫 ${fmt(p.goods[h.needs])}</small>` : '';
       return `<div class="drow${ok ? '' : ' off'}"><span class="ic sm">${h.mark}</span><div class="dn"><b>${h.id}</b><small>${h.desc}${h.adv ? '【' + h.adv + '】' : ''}</small><small>100人：金${Math.round(h.gold * 100)}・兵糧${Math.round(h.food * 100)} ${stock}</small></div>
-        <div class="sz">${ok ? G().SIZES.map(n => `<button class="szbtn" data-t="${h.id}" data-n="${n}" ${who ? '' : 'disabled'}>${n}</button>`).join('') : `<small class="why">${why}</small>`}</div></div>`;
+        <div class="sz">${ok ? G().SIZES.map(n => `<button class="szbtn" data-t="${h.id}" data-n="${n}" ${who ? '' : 'disabled'}>${n}</button>`).join('') + `<span class="numgo"><input type="number" inputmode="numeric" min="1" class="numin" data-in="${h.id}" placeholder="人数"><button class="szbtn" data-go="${h.id}" ${who ? '' : 'disabled'}>徴兵</button></span>` : `<small class="why">${why}</small>`}</div></div>`;
     }).join('');
     const body = sheet('徴兵', `${wb}<div class="note">この国が集められる兵の上限は ${fmt(G().troopCap(p))}人（いま ${fmt(p.troops)}人）</div><div class="dlist">${rows}</div>`);
     $q(body, '[data-t]').forEach(b => b.onclick = () => did(G().draft(pid, st.bid, b.getAttribute('data-t'), +b.getAttribute('data-n'))));
+    $q(body, '[data-go]').forEach(b => b.onclick = () => { const t = b.getAttribute('data-go'), n = Math.floor(+body.querySelector(`[data-in="${t}"]`).value); did(n > 0 ? G().draft(pid, st.bid, t, n) : { ok: false, msg: '人数を数字で入れてください' }); });
   }
   function train() {
     const p = prov(), wb = whoBar(), who = !!st.bid;
@@ -63,9 +64,10 @@ const MilitaryUI = (() => {
     const rows = GOODS.map(g => {
       const ok = !g.since || ui.game.year >= g.since;
       return `<div class="drow${ok ? '' : ' off'}"><span class="ic sm">${g.name[0]}</span><div class="dn"><b>${g.name}</b><small>1${g.unit} 金${g.price}　在庫 ${fmt(p.goods[g.id])}　（${g.for}の徴兵に必要）</small></div>
-        <div class="sz">${ok ? [100, 300, 500].map(n => `<button class="szbtn" data-g="${g.id}" data-n="${n}" ${who && p.gold >= g.price * n ? '' : 'disabled'}>${n}</button>`).join('') : `<small class="why">${g.since}年（鉄砲伝来）から</small>`}</div></div>`;
+        <div class="sz">${ok ? [100, 300, 500].map(n => `<button class="szbtn" data-g="${g.id}" data-n="${n}" ${who && p.gold >= g.price * n ? '' : 'disabled'}>${n}</button>`).join('') + `<span class="numgo"><input type="number" inputmode="numeric" min="1" class="numin" data-bin="${g.id}" placeholder="数"><button class="szbtn" data-bgo="${g.id}" ${who ? '' : 'disabled'}>購入</button></span>` : `<small class="why">${g.since}年（鉄砲伝来）から</small>`}</div></div>`;
     }).join('');
     const body = sheet('武器購入', `${wb}<div class="note">堺の商人との取引は、あとの段階でくわしくなります。いまは国から直接買い入れます。</div><div class="dlist">${rows}</div>`);
+    $q(body, '[data-bgo]').forEach(b => b.onclick = () => { const t = b.getAttribute('data-bgo'), n = Math.floor(+body.querySelector(`[data-bin="${t}"]`).value); did(n > 0 ? G().buy(st.pid, st.bid, t, n) : { ok: false, msg: '数を入れてください' }); });
     $q(body, '[data-g]').forEach(b => b.onclick = () => did(G().buy(st.pid, st.bid, b.getAttribute('data-g'), +b.getAttribute('data-n'))));
   }
 
