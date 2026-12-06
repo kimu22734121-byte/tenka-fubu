@@ -93,4 +93,6 @@ heishu.js（兵種）、chaki.js（茶器・家宝）、events.js（歴史イベ
 `main` に push すると更新されます。`index.html` が css/js を読み込む時に10分単位の版番号（`?v=`）を自動で付けるので、古いファイルが残る心配はありません（反映は最大でGitHub側の1〜2分＋10分）。
 
 ## 音楽
-`audio/` フォルダに音源ファイルを置くと自動で流れます（`bgm_title` `bgm_map` `bgm_battle` `bgm_win` `bgm_lose`、mp3/m4a/ogg）。ファイルがなければ無音で動きます。上部の「♪」でオン/オフ（設定は保存）。詳しくは `audio/README.txt`。
+外部の音源ファイルは使わず、サウンドフォントの音色（`audio/sf/`：琴・三味線・尺八・笛・太鼓・鐘）を使って、ブラウザの中で和風（都節の音階）の曲を演奏します。タイトル／地図・内政／合戦／勝利／敗北で曲が変わります。上部の「♪」でオン/オフ（設定は保存）。iPhoneでは最初に画面をタップしてから鳴ります。
+
+音色は **GeneralUser GS**（S. Christian Collins 氏）から必要な楽器だけを切り出したものです。ライセンスは同梱の `audio/sf/LICENSE-GeneralUser.txt` を参照してください。
