@@ -249,3 +249,28 @@ body.noanim #seasonBanner { animation-duration: .6s; } body.noanim .sb-fall { di
 .prov.mine path.land { stroke: #ffd36a; stroke-width: 2.2; }
 .marks .mine-ring { filter: drop-shadow(0 0 4px rgba(255,211,106,.95)); }
 .marks text.nm.mine { fill: #7a1a0c; stroke: #ffe9a8; stroke-width: 3.4px; }
+
+/* ---------- 第3段階：軍事 ---------- */
+.tbline { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
+.tbchip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 9px 1px 2px; border-radius: 12px; font-size: 12px; background: rgba(255,255,255,.45); border: 1px solid rgba(60,40,20,.35); }
+.tbchip b { width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-family: var(--brush); font-weight: 400; font-size: 13px; color: #f3e6c4; background: radial-gradient(circle at 35% 30%, #5a4a38, #1e1812); }
+.chip.on { background: #fff3c4; outline: 3px solid var(--gold); }
+.dlist { display: grid; gap: 6px; margin-top: 6px; }
+.drow { display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; align-items: center; padding: 6px 8px; border: 1px solid rgba(60,40,20,.45); border-radius: 6px; background: rgba(255,255,255,.4); }
+.drow.off { opacity: .5; }
+.ic.sm { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: var(--brush); font-size: 19px; color: #f3e6c4; background: radial-gradient(circle at 35% 30%, #c8452c, #7c2112); box-shadow: 0 0 0 2px #1b1008; }
+.dn b { font-size: 16px; letter-spacing: .1em; } .dn small { display: block; font-size: 11px; color: #5a4a30; line-height: 1.35; }
+.sz { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; max-width: 150px; }
+.szbtn { min-width: 44px; padding: 6px 4px; border: 1px solid #1b1008; border-radius: 4px; font-family: inherit; font-weight: 700; font-size: 13px; color: #f3e6c4; cursor: pointer; background: linear-gradient(180deg, #7a5233, var(--wood2)); }
+.szbtn:disabled { opacity: .4; cursor: default; } .szbtn:active:not(:disabled) { transform: scale(.94); }
+.why { color: var(--vermilion); font-size: 11px; max-width: 110px; text-align: right; }
+.urow { display: grid; grid-template-columns: 1.4fr 1.1fr 1fr auto; gap: 5px; margin: 5px 0; align-items: center; }
+.urow select { width: 100%; min-width: 0; padding: 6px 3px; font-family: inherit; font-size: 13px; border: 1px solid rgba(60,40,20,.55); border-radius: 4px; background: #fbf4de; color: var(--ink); }
+@media (max-width: 560px) { .urow { grid-template-columns: 1fr 1fr; } .urow select[data-f="n"] { grid-column: 1; } }
+.vic { text-align: center; font-family: var(--brush); font-size: clamp(56px, 16vw, 84px); line-height: 1.1; letter-spacing: .2em; margin: 4px 0 8px; animation: vicin .7s cubic-bezier(.2,1.4,.4,1) both; }
+.vic.win { color: var(--vermilion); text-shadow: 2px 3px 0 rgba(30,20,10,.4), 0 0 18px rgba(255,200,100,.7); } .vic.lose { color: #2a2a34; text-shadow: 2px 3px 0 rgba(120,90,50,.4); }
+@keyframes vicin { from { transform: scale(2.2); opacity: 0; } to { transform: none; opacity: 1; } }
+.btab { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 4px; } .btab th { font-size: 11px; color: #6a5a40; text-align: left; font-weight: 400; } .btab td, .btab th { padding: 2px 6px; border-bottom: 1px solid rgba(60,40,20,.2); } .btab td:nth-child(n+3), .btab th:nth-child(n+3) { text-align: right; }
+.rep li.battle { border-color: var(--vermilion); background: rgba(179,52,31,.12); }
+
+.sheet-body { overflow-anchor: none; }

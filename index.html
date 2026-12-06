@@ -44,7 +44,7 @@ document.write('<link rel="stylesheet" href="css/style.css?v=' + V + '">');
     <div id="panelBody"></div>
     <nav class="cmds" aria-label="命令">
       <button class="fuda" id="cmdNaisei" type="button" disabled>内政</button>
-      <button class="fuda" type="button" disabled title="第3段階で追加">軍事</button>
+      <button class="fuda" id="cmdMil" type="button" disabled>軍事</button>
       <button class="fuda" type="button" disabled title="第5段階で追加">人事</button>
       <button class="fuda" type="button" disabled title="第5段階で追加">外交</button>
       <button class="fuda red" id="cmdEnd" type="button">ターン終了</button>
@@ -59,7 +59,7 @@ document.write('<link rel="stylesheet" href="css/style.css?v=' + V + '">');
     <div class="title-line"></div>
     <p class="title-desc">六十余州に覇を競え。</p>
     <button class="fuda big" id="btnStart" type="button">天下を目指す</button>
-    <p class="title-note">第2段階：大名選択と内政</p>
+    <p class="title-note">第3段階：兵種・軍事・出兵</p>
   </div>
 </section>
 
@@ -79,7 +79,7 @@ document.write('<link rel="stylesheet" href="css/style.css?v=' + V + '">');
 </div>
 
 <script>
-['data', 'busho', 'intro', 'game', 'map', 'main'].forEach(function (n) { document.write('<script src="js/' + n + '.js?v=' + V + '"><\/script>'); });
+['data', 'busho', 'heishu', 'intro', 'battle', 'game', 'map', 'mil', 'main'].forEach(function (n) { document.write('<script src="js/' + n + '.js?v=' + V + '"><\/script>'); });
 </script>
 </body>
 </html>

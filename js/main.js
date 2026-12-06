@@ -32,7 +32,7 @@
   }
   function updateCmds() {
     const mine = curPid && game.owners[curPid] === game.player && game.player;
-    $('cmdNaisei').disabled = !(mine && Game.vassals(curPid).length);
+    $('cmdNaisei').disabled = $('cmdMil').disabled = !(mine && Game.vassals(curPid).length);
     $('cmdEnd').disabled = !game.player || busy;
   }
 
@@ -52,7 +52,10 @@
         <div class="stat"><small>民忠 ${st.loyalty}</small><div class="bar"><i style="width:${st.loyalty}%"></i></div></div>
         <div class="stat"><small>商業 ${st.comm}</small><div class="bar"><i style="width:${st.comm}%;background:linear-gradient(90deg,#c9a24a,#e6c76e)"></i></div></div>
         <div class="stat"><small>治水 ${st.flood}</small><div class="bar"><i style="width:${st.flood}%;background:linear-gradient(90deg,#3f6f9f,#6aa0c8)"></i></div></div>
+        <div class="stat"><small>訓練 ${st.train}</small><div class="bar"><i style="width:${st.train}%;background:linear-gradient(90deg,#a0281a,#d8683a)"></i></div></div>
+        <div class="stat"><small>士気 ${st.morale}</small><div class="bar"><i style="width:${st.morale}%;background:linear-gradient(90deg,#6a4a9a,#a88ad0)"></i></div></div>
       </div>
+      <div class="tbline">${Object.entries(st.tb).filter(([, n]) => n > 0).map(([t, n]) => `<span class="tbchip"><b>${HEISHU_BY_ID[t].mark}</b>${t} ${fmt(n)}</span>`).join('')}</div>
       <div class="castle"><span>🏯</span><b>${p.castle.name}</b><small>城壁 ${st.wall}</small><div class="bar wall"><i style="width:${st.wall}%"></i></div></div>
       <div class="sec">いる武将${mine ? `（命令できる武将 ${Game.vassals(pid).filter(Game.canAct).length}人）` : ''}</div>
       <div class="bl">${bs.length ? bs.map(b => bushoRow(b, mine)).join('') : '<div class="empty" style="padding:6px">武将はいません</div>'}</div>
@@ -69,7 +72,7 @@
     const age = game.year - b.born, nobu = b.id === 'oda_nobunaga';
     const done = mine && b.status === '仕官中' && b.daimyo === game.player && !Game.canAct(b);
     return `<div class="bsh${nobu ? ' nobu' : ''}${b.status === '浪人' ? ' ronin' : ''}">
-      <div class="nm">${b.custom ? '<span class="star">★</span>' : ''}${esc(b.name)}${nobu ? '<span class="tag" style="background:#8a5a00">別格</span>' : ''}${b.status === '浪人' ? '<span class="tag ronin">浪人</span>' : ''}${done ? '<span class="tag" style="background:#6a5a40">済</span>' : ''}</div>
+      <div class="nm">${b.custom ? '<span class="star">★</span>' : ''}${esc(b.name)}${nobu ? '<span class="tag" style="background:#8a5a00">別格</span>' : ''}${b.status === '浪人' ? '<span class="tag ronin">浪人</span>' : ''}${b.status === '捕虜' ? '<span class="tag" style="background:#7a3a2a">捕虜</span>' : ''}${done ? '<span class="tag" style="background:#6a5a40">済</span>' : ''}</div>
       <div class="sub">${age}歳・${esc(b.heishu)}</div>
       <div class="abl">${BUSHO_STATS.map(([k, l]) => `<div>${l}<b class="${valClass(b[k])}">${b[k]}</b></div>`).join('')}</div></div>`;
   }
@@ -78,7 +81,7 @@
   // ---------- ダイアログ（下から出る札） ----------
   function showSheet(title, note, html, flow) {
     $('sheetTitle').textContent = title; $('sheetNote').textContent = note || '';
-    const body = $('sheetBody'); body.className = 'sheet-body' + (flow ? ' flow' : ''); body.innerHTML = html; body.scrollTop = 0;
+    const body = $('sheetBody'); body.className = 'sheet-body' + (flow ? ' flow' : ''); body.innerHTML = html; body.scrollTop = 0; requestAnimationFrame(() => { body.scrollTop = 0; });
     $('overlay').classList.remove('hidden'); return body;
   }
   const closeSheet = () => $('overlay').classList.add('hidden');
@@ -140,6 +143,7 @@
   function runTurn() {
     busy = true; updateCmds();
     const rep = Game.endTurn();
+    TenkaMap.setOwners(game.owners);
     playSeason(rep).then(() => { busy = false; renderPanel(curPid); showReport(rep); });
   }
   function playSeason(rep) {
@@ -159,14 +163,43 @@
       const sg = n => `<b class="${n >= 0 ? 'up' : 'dn'}">${n >= 0 ? '+' : '−'}${fmt(Math.abs(n))}</b>`;
       items.push(`<li>金の増減 ${sg(d.gold)}　兵糧の増減 ${sg(d.food)}</li>`);
     }
-    rep.lines.forEach(l => items.push(`<li class="${l.kind}">${esc(l.text)}</li>`));
+    rep.lines.forEach((l, i) => items.push(`<li class="${l.kind}">${esc(l.text)}${l.rep ? ` <button class="chip" data-rep="${i}">戦いの様子</button>` : ''}</li>`));
     if (rep.newYear) items.push(`<li>${wareki(rep.year)}（${rep.year}年）を迎えた。</li>`);
     const t = Game.totals(game.player);
     const body = showSheet(`${wareki(rep.year)} ${SEASONS[rep.season]}の報せ`, `国 ${t.n}　金 ${fmt(t.gold)}　兵糧 ${fmt(t.food)}`,
       `<ul class="rep">${items.join('') || '<li>大きな出来事はなく、静かに季節が過ぎた。</li>'}</ul>
        <div class="note">${rep.season === 1 || rep.season === 3 ? '金の収入があった季節。' : rep.season === 2 ? '秋は米の収穫で兵糧が増える。' : '収入は夏・冬に金、秋に兵糧。'}</div>
        <div class="dlg-btns"><button class="fuda" id="dlgOk" type="button">よし</button></div>`, true);
-    body.querySelector('#dlgOk').onclick = closeSheet;
+    body.querySelector('#dlgOk').onclick = () => { closeSheet(); checkEnd(rep.result); };
+    body.querySelectorAll('[data-rep]').forEach(b => b.onclick = () => showBattle(rep.lines[+b.getAttribute('data-rep')].rep, () => showReport(rep)));
+  }
+
+  // ---------- 合戦の結果 ----------
+  const unitLine = u => `<tr><td>${esc(u.name)}</td><td>${u.type}</td><td>${fmt(u.n0)}</td><td>${fmt(u.n)}</td></tr>`;
+  function showBattle(r, back) {
+    const me = game.player, mineAtk = r.attacker === me, mineSide = mineAtk || r.defender === me;
+    const win = mineAtk ? r.win : !r.win, aN = DAIMYO_BY_ID[r.attacker].name, dN = r.defender ? DAIMYO_BY_ID[r.defender].name : '空き国';
+    const body = showSheet(`${r.to}の合戦`, `${aN}家 → ${dN}　${r.days}日間`,
+      `${mineSide ? `<div class="vic ${win ? 'win' : 'lose'}">${win ? '勝利' : '敗北'}</div>` : ''}
+       <div class="res${r.win ? '' : ' ng'}">${r.taken ? `${r.to}は${aN}家のものとなった。` : `${r.to}は守りきった。`}${esc(r.notes.join('。'))}</div>
+       <div class="sec">攻め手（${esc(aN)}）　失った兵 ${fmt(r.aLost)}</div><table class="btab"><tr><th>大将</th><th>兵種</th><th>出陣</th><th>残り</th></tr>${r.a.map(unitLine).join('')}</table>
+       <div class="sec">守り手（${esc(dN)}）　失った兵 ${fmt(r.dLost)}</div><table class="btab"><tr><th>大将</th><th>兵種</th><th>出陣</th><th>残り</th></tr>${r.d.map(unitLine).join('')}</table>
+       ${r.dead.length ? `<div class="note">討死：${esc(r.dead.join('、'))}</div>` : ''}${r.captured.length ? `<div class="note">捕虜になった：${esc(r.captured.join('、'))}（登用は第5段階で）</div>` : ''}${r.fled.length ? `<div class="note">落ちのびた：${esc(r.fled.join('、'))}</div>` : ''}
+       ${r.fallen ? `<div class="res ng">${esc(r.fallen)}家は滅びた。</div>` : ''}
+       <div class="dlg-btns"><button class="fuda" id="dlgOk" type="button">${back ? 'もどる' : 'よし'}</button></div>`, true);
+    body.querySelector('#dlgOk').onclick = back || (() => { closeSheet(); checkEnd(Game.result()); });
+  }
+  // 出兵：矢印を出してから結果を見せる
+  function battleDone(from, to, rep) {
+    TenkaMap.showArrow(from, to, 1400);
+    setTimeout(() => { TenkaMap.setOwners(game.owners); refresh(); if (rep.taken) { TenkaMap.focusOn(to); TenkaMap.select(to); } showBattle(rep); }, 1500);
+  }
+  function checkEnd(res) {
+    if (!res) return;
+    const body = showSheet(res === 'win' ? '天下統一' : '滅亡', '', `<div class="vic ${res === 'win' ? 'win' : 'lose'}">${res === 'win' ? '天下統一' : '滅亡'}</div>
+      <p style="text-align:center">${res === 'win' ? 'ついに六十余州を治めた。' : '領国をすべて失った。'}（${wareki(game.year)}）<br><small>くわしい結果画面は、あとの段階で作ります。</small></p>
+      <div class="dlg-btns"><button class="fuda red" id="dlgOk" type="button">最初から</button></div>`, true);
+    body.querySelector('#dlgOk').onclick = () => location.reload();
   }
 
   // ---------- 大名選択 ----------
@@ -216,6 +249,7 @@
     $('select').classList.remove('hidden');
   }
 
+  const mil = MilitaryUI.init({ Game, game, esc, showSheet, closeSheet, refresh, battleDone });
   TenkaMap.init(pid => renderPanel(pid));
   TenkaMap.setOwners(game.owners);
   // 2D／3D切り替え（設定は保存）
@@ -228,6 +262,7 @@
   $('btnDaimyo').onclick = openDaimyoList;
   $('btnCloseSheet').onclick = closeSheet;
   $('cmdNaisei').onclick = openNaisei;
+  $('cmdMil').onclick = () => curPid && mil.open(curPid);
   $('cmdEnd').onclick = endTurnFlow;
   $('overlay').onclick = e => { if (e.target === $('overlay')) closeSheet(); };
   document.addEventListener('contextmenu', e => e.preventDefault());

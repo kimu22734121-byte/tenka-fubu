@@ -211,9 +211,10 @@ const TenkaMap = (() => {
   function repaint(pid) {
     const p = PROVINCE_BY_ID[pid];
     paint(pid);
+    refs.prov[pid].classList.toggle('mine', !!state.player && state.owners[pid] === state.player);
     refs.mk[pid].inner.innerHTML = markInner(p);
   }
-  function setPlayer(did) { state.player = did || null; PROVINCES.forEach(p => { refs.prov[p.id].classList.toggle('mine', !!did && state.owners[p.id] === did); repaint(p.id); }); requestUpdate(); }
+  function setPlayer(did) { state.player = did || null; PROVINCES.forEach(p => repaint(p.id)); requestUpdate(); }
   function setOwners(owners) { state.owners = Object.assign({}, owners); PROVINCES.forEach(p => repaint(p.id)); }
   function setOwner(pid, did) { state.owners[pid] = did; repaint(pid); }
 
