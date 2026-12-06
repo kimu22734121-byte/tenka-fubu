@@ -23,14 +23,17 @@ const Face = (function () {
     o = o || {}; const cloth = o.cloth || '#4a5a7a', gold = !!o.gold, id = 'fc' + (++uid);
     const shape = (f.shape | 0) % 4, helm = f.helm | 0, hair = f.hair | 0, eye = f.eye | 0, bd = f.beard | 0, head = HEAD[shape];
     let h = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" ${o.size ? `width="${o.size}" height="${o.size}"` : ''} class="face"><defs><clipPath id="${id}"><path d="${head}"/></clipPath></defs>`;
-    h += `<rect width="100" height="100" rx="10" fill="${gold ? '#e3c36e' : '#cdbf9c'}"/><rect width="100" height="100" rx="10" fill="rgba(255,255,255,.12)"/>`;
+    const paper = gold ? '#efdca0' : '#e6d7b0', edge = gold ? '#c9a24a' : '#6a4a2a';
+    h += `<defs><clipPath id="${id}c"><rect x="3.2" y="3.2" width="93.6" height="93.6" rx="6"/></clipPath><radialGradient id="${id}g" cx="50%" cy="45%" r="75%"><stop offset="0.55" stop-color="${paper}"/><stop offset="1" stop-color="${gold ? '#bf9a4a' : '#a88c58'}"/></radialGradient><filter id="${id}n" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="3"/><feColorMatrix type="saturate" values="0"/></filter></defs>`;
+    h += `<rect width="100" height="100" rx="9" fill="${edge}"/><rect x="3.2" y="3.2" width="93.6" height="93.6" rx="6" fill="url(#${id}g)"/><rect x="3.2" y="3.2" width="93.6" height="93.6" rx="6" filter="url(#${id}n)" opacity=".16" style="mix-blend-mode:multiply"/><rect x="3.2" y="3.2" width="93.6" height="93.6" rx="6" fill="none" stroke="rgba(60,30,10,.45)" stroke-width=".8"/><rect width="100" height="5" rx="2" fill="${gold ? '#8a1a14' : '#2a2a30'}" opacity=".85"/>`;
+    h += `<g clip-path="url(#${id}c)">`;
     // 肩衣または具足
     if (helm === 2) {
       h += `<path d="M2 100 Q6 82 28 77 L42 73 H58 L72 77 Q94 82 98 100Z" fill="#23232b"/>`;
       for (let i = 0; i < 4; i++) h += `<path d="M${10 + i * 2} ${86 + i * 4} H${90 - i * 2}" stroke="${cloth}" stroke-width="2.4" opacity=".9"/>`;
       h += `<path d="M2 100 L4 84 L22 80 L24 100Z M98 100 L96 84 L78 80 L76 100Z" fill="#2c2c36" stroke="#c9a24a" stroke-width="1.2"/><path d="M40 73 L50 90 L60 73" fill="none" stroke="#c9a24a" stroke-width="2"/>`;
     } else {
-      h += `<path d="M2 100 Q6 82 28 77 L42 73 H58 L72 77 Q94 82 98 100Z" fill="${cloth}"/><path d="M2 100 Q4 90 10 85 M98 100 Q96 90 90 85" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="2"/>`;
+      h += `<path d="M2 100 L3 86 Q6 80 26 77 L42 73 H58 L74 77 Q94 80 97 86 L98 100Z" fill="${cloth}"/><path d="M3 86 Q6 80 26 77 L30 80 Q12 84 8 92Z M97 86 Q94 80 74 77 L70 80 Q88 84 92 92Z" fill="rgba(0,0,0,.22)"/><circle cx="50" cy="95" r="5.6" fill="#f1e6cc" opacity=".92"/><circle cx="50" cy="95" r="3.4" fill="none" stroke="${cloth}" stroke-width="1.4"/><circle cx="50" cy="95" r="1.1" fill="${cloth}"/>`;
       h += `<path d="M30 78 L44 100 M70 78 L56 100" stroke="rgba(0,0,0,.22)" stroke-width="1.4"/><path d="M40 73 L50 90 L60 73" fill="#f1e6cc" stroke="#d9c9a3" stroke-width="1"/><path d="M42 73 L50 86 L58 73" fill="#d5b88a"/>`;
     }
     h += `<path d="M41 62 H59 V78 Q50 86 41 78Z" fill="${SKIN}" stroke="${LINE}" stroke-width=".8"/><path d="M41 74 Q50 84 59 74 V78 Q50 86 41 78Z" fill="rgba(90,40,20,.35)"/>`;
@@ -52,13 +55,13 @@ const Face = (function () {
     }
     // 眉・目・鼻・口（鋭い目つきと濃い眉で凛々しく）
     const up = eye === 2 ? 2.4 : 1;
-    h += `<path d="M28 ${40 - up} Q38 ${36 - up} 48 ${43} Q38 ${40} 28 ${43.5 - up}Z M72 ${40 - up} Q62 ${36 - up} 52 ${43} Q62 ${40} 72 ${43.5 - up}Z" fill="${HAIR}"/>`;
+    h += `<path d="M28 ${40 - up} Q38 ${36 - up} 48 ${43} Q38 ${40.8} 28 ${42.6 - up}Z M72 ${40 - up} Q62 ${36 - up} 52 ${43} Q62 ${40.8} 72 ${42.6 - up}Z" fill="${HAIR}"/>`;
     const E = (m) => { // m=1 左, -1 右（中心50に対して対称）
       const X = x => 50 + m * (50 - x);
       if (eye === 3) return `<path d="M${X(31)} 50 Q${X(38)} 47 ${X(46)} 50" fill="none" stroke="#120d0e" stroke-width="2.6" stroke-linecap="round"/>`;
       if (eye === 1) return `<path d="M${X(32)} 50 Q${X(39)} 43.5 ${X(46)} 49 Q${X(39)} 54 ${X(32)} 50Z" fill="#fbf6ec" stroke="#120d0e" stroke-width="1.3"/><circle cx="${X(39.5)}" cy="48.8" r="3" fill="#2a1a14"/><circle cx="${X(39.5)}" cy="48.8" r="1.4" fill="#000"/><circle cx="${X(40.6)}" cy="47.6" r=".8" fill="#fff"/><path d="M${X(32)} 49.6 Q${X(39)} 43 ${X(46.5)} 48.6" fill="none" stroke="#120d0e" stroke-width="2"/>`;
       const o2 = eye === 2 ? -2.2 : 0;
-      return `<path d="M${X(31)} ${51 + o2} Q${X(39)} 47.2 ${X(47)} 49.8 Q${X(39)} 51.8 ${X(31)} ${51 + o2}Z" fill="#fbf6ec" stroke="#120d0e" stroke-width="1"/><circle cx="${X(40)}" cy="49.4" r="2.7" fill="#2a1a14"/><circle cx="${X(40)}" cy="49.4" r="1.3" fill="#000"/><circle cx="${X(40.9)}" cy="48.6" r=".7" fill="#fff"/><path d="M${X(30)} ${51.4 + o2} Q${X(39)} 45.6 ${X(48)} 49.8" fill="none" stroke="#120d0e" stroke-width="2.3" stroke-linecap="round"/><path d="M${X(33)} 52.6 Q${X(40)} 54 ${X(46)} 51" fill="none" stroke="${SHADE}" stroke-width=".8" opacity=".6"/>`;
+      return `<path d="M${X(31)} ${51 + o2} Q${X(39)} 47.2 ${X(47)} 49.8 Q${X(39)} 51.8 ${X(31)} ${51 + o2}Z" fill="#f4ecd8" stroke="#120d0e" stroke-width="1"/><circle cx="${X(40)}" cy="49.4" r="2.2" fill="#2a1a14"/><circle cx="${X(40)}" cy="49.6" r="1.1" fill="#000"/><circle cx="${X(40.9)}" cy="48.6" r=".7" fill="#fff"/><path d="M${X(30)} ${51.4 + o2} Q${X(39)} 45.6 ${X(48)} 49.8" fill="none" stroke="#120d0e" stroke-width="2.3" stroke-linecap="round"/><path d="M${X(33)} 52.6 Q${X(40)} 54 ${X(46)} 51" fill="none" stroke="${SHADE}" stroke-width=".8" opacity=".6"/>`;
     };
     h += E(1) + E(-1);
     h += `<path d="M49.2 47 Q47.4 56 46 60.5" fill="none" stroke="${SHADE}" stroke-width="1.3" opacity=".7"/><path d="M44 62.5 Q50 66.5 56 62.5" fill="none" stroke="${LINE}" stroke-width="1.2"/><circle cx="46.8" cy="63" r=".9" fill="#5a2a1a"/><circle cx="53.2" cy="63" r=".9" fill="#5a2a1a"/><path d="M52.5 50 Q55 58 54.5 62" fill="none" stroke="${SHADE}" stroke-width="1" opacity=".35"/>`;
@@ -70,7 +73,7 @@ const Face = (function () {
     if (helm === 1) h += `<path d="M28 31 Q28 3 50 3 Q72 3 72 31 Q50 25 28 31Z" fill="#101016" stroke="#52525c" stroke-width=".9"/><path d="M30 30 Q50 26 70 30" fill="none" stroke="#c9a24a" stroke-width="1.5"/><path d="M42 5 Q50 2 58 5" stroke="#555" stroke-width=".8" fill="none"/><path d="M28 31 Q22 36 24 48 M72 31 Q78 36 76 48" stroke="#c9a24a" stroke-width="1" fill="none"/>`;
     if (helm === 2) h += `<path d="M22 46 Q20 8 50 5 Q80 8 78 46 L72 41 Q50 28 28 41Z" fill="#23232b" stroke="#c9a24a" stroke-width="1.5"/><path d="M26 30 Q50 14 74 30" fill="none" stroke="#3a3a46" stroke-width="2"/><path d="M20 40 L10 58 L28 50Z M80 40 L90 58 L72 50Z" fill="#2c2c36" stroke="#c9a24a" stroke-width="1.1"/><path d="M50 8 Q36 -4 22 4 Q34 8 44 16Z M50 8 Q64 -4 78 4 Q66 8 56 16Z" fill="#dcb04a" stroke="#8a6a22" stroke-width=".6"/><path d="M28 39 Q50 31 72 39" fill="none" stroke="${cloth}" stroke-width="2.6"/><path d="M30 42 L24 56 M70 42 L76 56" stroke="${cloth}" stroke-width="2" opacity=".8"/>`;
     if (helm === 3) h += `<path d="M26 39 Q50 30 74 39 L73 33 Q50 24 27 33Z" fill="#f4ecd8" stroke="#9a9a9a" stroke-width=".6"/><path d="M34 31 Q50 27 66 31 L65 40 H35Z" fill="#8a8e96" stroke="#3c3c44" stroke-width="1"/><circle cx="50" cy="35.5" r="2" fill="#c9a24a"/><path d="M74 36 Q86 38 88 52" fill="none" stroke="#f4ecd8" stroke-width="2.4"/>`;
-    return h + '</svg>';
+    return h + '</g></svg>';
   }
   const hashN = s => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
   function forBusho(b) { // 実在の武将は、決まった組み合わせで
