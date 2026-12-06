@@ -125,15 +125,15 @@ const Field = (() => {
     const ev = []; u.acted = true; u.hidden = false;
     ev.push({ t: 'fx', kind: u.type === '鉄砲' ? 'shot' : u.type === '弓足軽' ? 'arrow' : 'slash', unit: u, target: t === 'castle' ? b.castle : t });
     if (t === 'castle') {
-      const w = Math.max(1, Math.round(u.n * 0.012 * ({ '鉄砲': 0.7, '弓足軽': 0.5, '騎馬': 0.5, '槍足軽': 0.9 }[u.type] || 1) * cf(u.b) * rnd(0.85, 1.15)));
+      const w = Math.max(1, Math.round(u.n * 0.018 * ({ '鉄砲': 0.7, '弓足軽': 0.5, '騎馬': 0.5, '槍足軽': 0.9 }[u.type] || 1) * cf(u.b) * rnd(0.85, 1.15)));
       b.wall = Math.max(0, b.wall - w); ev.push({ t: 'wall', amt: w }); if (b.wall <= 0) ev.push({ t: 'text', text: '城壁が崩れた！城に踏み込める' });
       check(b); return ev;
     }
     const m = matchOf(u.type, t.type), eff = m >= 1.3 ? 2 : m <= 0.75 ? 0 : 1;
-    let dmg = rating(b, u, t) * 0.125 * rnd(0.9, 1.1) * defMod(b, t) * flank(b, u, t);
+    let dmg = rating(b, u, t) * 0.19 * rnd(0.9, 1.1) * defMod(b, t) * flank(b, u, t);
     if (terr(b, t.r, t.c) === '城' && b.wall > 0) { dmg /= 1 + b.wall / 150; const w = Math.max(1, Math.round(dmg / 25)); b.wall = Math.max(0, b.wall - w); ev.push({ t: 'wall', amt: w }); }
     hurt(b, t, dmg, ev, eff);
-    if (t.alive && dist(u, t) <= rangeOf(t) && canShoot(b, t)) hurt(b, u, rating(b, t, u) * 0.125 * 0.5 * rnd(0.9, 1.1) * defMod(b, u), ev, 1); // 反撃
+    if (t.alive && dist(u, t) <= rangeOf(t) && canShoot(b, t)) hurt(b, u, rating(b, t, u) * 0.19 * 0.5 * rnd(0.9, 1.1) * defMod(b, u), ev, 1); // 反撃
     u.morale = clamp(u.morale + 1, 0, 100); check(b); return ev;
   }
 

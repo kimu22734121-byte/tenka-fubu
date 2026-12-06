@@ -190,14 +190,15 @@ const FieldUI = (() => {
     if (busy || b.over || b.phase !== human || auto) { hint(auto ? 'おまかせで進行中…' : b.over ? '' : '敵が動いています…'); return; }
     if (!sel) { add('手番を終える', endMyTurn, 'red'); return; }
     const u = sel;
+    const undo = () => { if (u.prev && !u.acted) add('移動を取り消す', () => { u.r = u.prev.r; u.c = u.prev.c; u.hidden = u.prev.hidden; u.moved = false; u.prev = null; mode = 'move'; refreshAll(); }, 'red'); };
     if (mode === 'move') { hint('青いマスをタップして移動。その場で行動するなら下のボタン'); add('その場で行動', () => { mode = 'act'; refreshAll(); }); add('待機', () => { u.moved = u.acted = true; deselect(); }); }
     else if (mode === 'act') {
       const tg = Field.targetsFrom(b, u, u.r, u.c), nT = tg.units.length + (tg.castle ? 1 : 0);
       add(`攻撃${nT ? '' : '（届かない）'}`, () => { mode = 'atk'; refreshAll(); }, '', !nT);
       add('計略', () => { mode = 'tac'; refreshAll(); }, '', !u.b.id || Field.TACTICS.every(t => !Field.tacticOk(b, u, t.id)));
       add('一騎討ち', startDuel, '', !Field.duelOk(b, u));
-      add('待機', () => { u.acted = true; deselect(); });
-    } else if (mode === 'atk') { hint('赤いマスの相手をタップして攻撃'); add('もどる', () => { mode = 'act'; refreshAll(); }); }
+      add('待機', () => { u.acted = true; deselect(); }); undo();
+    } else if (mode === 'atk') { hint('赤いマスの相手をタップして攻撃'); add('もどる', () => { mode = 'act'; refreshAll(); }); undo(); }
     else if (mode === 'tac') {
       hint('使う計略をえらぶ（武将ごとに1日1回）');
       Field.TACTICS.forEach(t => add(t.id, () => useTactic(t.id), '', !Field.tacticOk(b, u, t.id) || (t.range > 0 && !Field.tTargets(b, u, t.id).length)));
@@ -224,7 +225,7 @@ const FieldUI = (() => {
     if (mode === 'act' || mode === 'tac') hl([[u.r, u.c]], 'cur');
   }
   function deselect() { sel = null; mode = 'idle'; refreshAll(); checkEndOfTurn(); }
-  function select(u) { sel = u; mode = u.moved ? 'act' : 'move'; refreshAll(); }
+  function select(u) { if (!u.moved) u.prev = null; sel = u; mode = u.moved ? 'act' : 'move'; refreshAll(); }
 
   // ---------- クリックの位置 → マス ----------
   function hitCell(x, y) {
@@ -259,7 +260,7 @@ const FieldUI = (() => {
     if (mode === 'move' && sel) {
       const k = r * Field.C + c, rc = Field.reach(b, sel);
       if (u === sel) { mode = 'act'; return refreshAll(); }
-      if (!u && rc.has(k)) { busy = true; const ev = Field.move(b, sel, r, c); return playEvents(ev).then(() => { busy = false; if (b.over) return finish(); if (!sel.alive) return deselect(); mode = 'act'; refreshAll(); }); }
+      if (!u && rc.has(k)) { busy = true; const from = { r: sel.r, c: sel.c, hidden: sel.hidden }; const ev = Field.move(b, sel, r, c); sel.prev = ev.length <= 1 && !(from.r === r && from.c === c) ? from : null; return playEvents(ev).then(() => { busy = false; if (b.over) return finish(); if (!sel.alive) return deselect(); mode = 'act'; refreshAll(); }); }
     }
     if (u && u.side === human && !u.acted) return select(u);
     if (u) { info(u); return; }
