@@ -98,6 +98,14 @@
     });
   }
 
+  // ---------- 確認ダイアログ（費用を見せてから実行） ----------
+  // rows=[[ラベル, 値, 'minus'?]], ok=ボタンの文字, onOk/onBack=押したあとの動き
+  function confirmSheet(title, rows, ok, onOk, onBack) {
+    const html = `<div class="cfm">${rows.map(([k, v, c]) => `<div class="cfm-r${c ? ' ' + c : ''}"><span>${esc(k)}</span><b>${esc(String(v))}</b></div>`).join('')}</div>
+      <div class="dlg-btns"><button class="fuda" id="cfBack" type="button">やめる</button><button class="fuda red" id="cfOk" type="button">${esc(ok)}</button></div>`;
+    const body = showSheet(title, '費用の確認', html, true);
+    body.querySelector('#cfBack').onclick = onBack; body.querySelector('#cfOk').onclick = onOk;
+  }
   // ---------- 内政 ----------
   let nai = null;
   function openNaisei() {
@@ -136,8 +144,9 @@
       nai.msg = r.msg; nai.ok = r.ok; renderNaisei(); refresh();
     });
     body.querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
-      const r = Game.doCommand(b.getAttribute('data-c'), pid, nai.bid);
-      nai.msg = r.msg; nai.ok = r.ok; nai.bid = null; renderNaisei(); refresh();
+      const c = Game.CMD_BY_ID[b.getAttribute('data-c')], g = c.cost.gold || 0, f = c.cost.food || 0;
+      confirmSheet(`${c.name}　${p.name}`, [['担当', who.name], ['内容', `${c.desc}（${c.stat}）`], ['予想', Game.preview(c.id, pid, who).text], ['金', `−${fmt(g)}（残り ${fmt(st.gold - g)}）`, 'minus'], ['兵糧', `−${fmt(f)}（残り ${fmt(st.food - f)}）`, 'minus']].filter(r => !(r[0] === '金' && !g) && !(r[0] === '兵糧' && !f)), '実行する',
+        () => { const r = Game.doCommand(c.id, pid, nai.bid); nai.msg = r.msg; nai.ok = r.ok; nai.bid = null; renderNaisei(); refresh(); }, () => renderNaisei());
     });
   }
 
@@ -288,7 +297,7 @@
     $('select').classList.remove('hidden');
   }
 
-  const mil = MilitaryUI.init({ Game, game, esc, showSheet, closeSheet, refresh, battleDone, fieldBattle });
+  const mil = MilitaryUI.init({ Game, game, esc, confirm: confirmSheet, showSheet, closeSheet, refresh, battleDone, fieldBattle });
   FieldUI.init();
   TenkaMap.init(pid => renderPanel(pid));
   TenkaMap.setOwners(game.owners);

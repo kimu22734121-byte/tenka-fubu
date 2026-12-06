@@ -374,3 +374,8 @@ body.noanim #seasonBanner { animation-duration: .6s; } body.noanim .sb-fall { di
 .sc-cap { position: absolute; left: 0; right: 0; bottom: 26px; text-align: center; font-family: var(--brush); font-size: 26px; color: #fff3d0; text-shadow: 0 0 10px #000, 2px 2px 0 #000; }
 .sc-cap.g { color: #ffd36a; } .sc-cap.b { color: #b9c0d0; }
 .sc-skip { position: absolute; right: 8px; bottom: 4px; font-size: 11px; color: rgba(255,255,255,.55); }
+
+/* 費用の確認 */
+.cfm { margin: 8px 0 12px; border: 1px solid #8a6a3a; border-radius: 6px; background: rgba(255,250,235,.55); }
+.cfm-r { display: flex; justify-content: space-between; gap: 12px; padding: 8px 10px; border-bottom: 1px dotted rgba(90,60,30,.35); font-size: 15px; }
+.cfm-r:last-child { border-bottom: 0; } .cfm-r b { text-align: right; } .cfm-r.minus b { color: #9a2a14; }
