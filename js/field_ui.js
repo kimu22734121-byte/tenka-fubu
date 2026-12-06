@@ -330,13 +330,13 @@ const FieldUI = (() => {
     if (finished) return; finished = true; busy = true; if (wake) { const w = wake; wake = null; w(); } clearHl(); acts(); renderUnits();
     const res = Field.result(b, b.retreat), mine = human === 'A' ? res.win : !res.win;
     const bn = $('btBanner'); bn.textContent = b.retreat ? '退却' : mine ? '勝利' : '敗北'; bn.className = 'big ' + (mine && !b.retreat ? 'win' : 'lose'); await sleep(quick ? 300 : 1900); bn.className = '';
-    $('battle').classList.add('hidden'); closeModal(); onDone(res);
+    $('battle').classList.add('hidden'); closeModal(); Sound.play(b.retreat || !mine ? 'lose' : 'win', { then: 'map' }); onDone(res);
   }
 
   // ---------- 外から呼ぶ ----------
   function open(c) {
     return new Promise(resolve => {
-      ctx = c; human = c.playerSide || 'A'; b = Field.create(c); auto = false; quick = false; sel = null; mode = 'idle'; busy = false; wake = null; logs = []; finished = false; onDone = resolve;
+      Sound.play('battle'); ctx = c; human = c.playerSide || 'A'; b = Field.create(c); auto = false; quick = false; sel = null; mode = 'idle'; busy = false; wake = null; logs = []; finished = false; onDone = resolve;
       svg = $('btSvg');
       const a = sideInfo('A'), d = sideInfo('D');
       $('btPlace').textContent = `${c.pr.name}の合戦`; $('btSides').textContent = `${a.name}家（攻）　対　${d.name}${c.D.did ? '家' : ''}（守）`;

@@ -18,6 +18,7 @@ document.write('<link rel="stylesheet" href="css/style.css?v=' + V + '">');
 <div id="app" class="hidden">
   <header id="topbar">
     <div class="tb-title">天下布武伝</div>
+    <button id="btnMute" class="fuda" type="button" title="音楽 オン/オフ" style="padding:2px 8px">♪</button>
     <div class="tb-item tb-date" id="tbDate">—</div>
     <div class="tb-item"><small>勢力</small><b id="tbDaimyo">—</b></div>
     <div class="tb-item"><small>国数</small><b id="tbCount">—</b></div>
@@ -92,7 +93,7 @@ document.write('<link rel="stylesheet" href="css/style.css?v=' + V + '">');
 </div>
 
 <script>
-['data', 'busho', 'heishu', 'intro', 'battle', 'field', 'scene', 'field_ui', 'game', 'map', 'mil', 'main'].forEach(function (n) { document.write('<script src="js/' + n + '.js?v=' + V + '"><\/script>'); });
+['audio', 'data', 'busho', 'heishu', 'intro', 'battle', 'field', 'scene', 'field_ui', 'game', 'map', 'mil', 'main'].forEach(function (n) { document.write('<script src="js/' + n + '.js?v=' + V + '"><\/script>'); });
 </script>
 </body>
 </html>

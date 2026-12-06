@@ -91,3 +91,6 @@ heishu.js（兵種）、chaki.js（茶器・家宝）、events.js（歴史イベ
 
 ## 公開（GitHub Pages）
 `main` に push すると更新されます。`index.html` が css/js を読み込む時に10分単位の版番号（`?v=`）を自動で付けるので、古いファイルが残る心配はありません（反映は最大でGitHub側の1〜2分＋10分）。
+
+## 音楽
+`audio/` フォルダに音源ファイルを置くと自動で流れます（`bgm_title` `bgm_map` `bgm_battle` `bgm_win` `bgm_lose`、mp3/m4a/ogg）。ファイルがなければ無音で動きます。上部の「♪」でオン/オフ（設定は保存）。詳しくは `audio/README.txt`。

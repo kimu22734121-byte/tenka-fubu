@@ -273,6 +273,7 @@
     $('selGo').onclick = () => startGame(pick);
   }
   function startGame(did) {
+    Sound.play('map');
     game.player = did; TenkaMap.setPlayer(did);
     $('select').classList.add('hidden'); $('title').classList.add('hidden');
     $('app').classList.remove('hidden');
@@ -297,7 +298,7 @@
   let want3d = false; try { want3d = localStorage.getItem('tenka_map3d') === '1'; } catch (_) {}
   if (want3d) { TenkaMap.state.mode3d = false; setTimeout(() => set3d(true), 0); }
   buildSelect();
-  $('btnStart').onclick = toSelect;
+  $('btnStart').onclick = toSelect; Sound.play('title');
   $('btnDaimyo').onclick = openDaimyoList;
   $('btnCloseSheet').onclick = closeSheet;
   $('cmdNaisei').onclick = openNaisei;
