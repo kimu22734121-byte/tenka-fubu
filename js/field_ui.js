@@ -180,10 +180,13 @@ const FieldUI = (() => {
       <div class="bib"><small>兵 ${u.n.toLocaleString()}／${u.n0.toLocaleString()}</small><div class="bar"><i style="width:${100 * u.n / u.n0}%;background:linear-gradient(90deg,#4a9a3a,#a8d060)"></i></div><small>士気 ${Math.round(u.morale)}</small><div class="bar"><i style="width:${u.morale}%;background:linear-gradient(90deg,#6a4a9a,#a88ad0)"></i></div></div>
       <div class="bist">統${x.lead} 武${x.bu} 知${x.chi} 魅${x.mi}</div></div>`;
   }
+  let deploying = false, deployDone = null;
+  const zoneOk = (r, c) => (human === 'A' ? r >= 8 : r >= 1 && r <= 4) && Field.terr(b, r, c) !== '城';
   function acts() {
     const box = $('btActs'); box.innerHTML = '';
     const add = (label, fn, cls, dis) => { const bt = document.createElement('button'); bt.className = 'fuda small ' + (cls || ''); bt.textContent = label; bt.disabled = !!dis; bt.onclick = fn; box.appendChild(bt); };
     const hint = t => { const d = document.createElement('div'); d.className = 'bt-hint'; d.textContent = t; box.appendChild(d); };
+    if (deploying) { hint('配置：武将をタップし、光るマスをタップして置きかえ（味方どうしは入れかえ）'); add('配置完了・出陣', () => { deploying = false; sel = null; clearHl(); const d = deployDone; deployDone = null; if (d) d(); }, 'red'); return; }
     if (busy || b.over || b.phase !== human || auto) { hint(auto ? 'おまかせで進行中…' : b.over ? '' : '敵が動いています…'); return; }
     if (!sel) { add('手番を終える', endMyTurn, 'red'); return; }
     const u = sel;
@@ -204,6 +207,7 @@ const FieldUI = (() => {
   }
   function refreshAll() {
     clearHl(); renderUnits(); info(sel); acts(); renderRef();
+    if (deploying) { const z = []; for (let r = 0; r < Field.R; r++) for (let c = 0; c < Field.C; c++) if (zoneOk(r, c)) z.push([r, c]); hl(z, 'mv'); if (sel) hl([[sel.r, sel.c]], 'cur'); return; }
     if (!sel || b.phase !== human || busy || auto) return;
     const u = sel;
     const rangeCells = () => { const rg = Field.rangeOf(u), a = []; for (let r = 0; r < Field.R; r++) for (let c = 0; c < Field.C; c++) { const d = Math.abs(r - u.r) + Math.abs(c - u.c); if (d >= 1 && d <= rg) a.push([r, c]); } return a; };
@@ -235,6 +239,13 @@ const FieldUI = (() => {
 
   // ---------- 入力 ----------
   function onCell(r, c) {
+    if (deploying) {
+      const u = Field.unitAt(b, r, c);
+      if (u && u.side === human) { if (sel && sel !== u) { const t = { r: u.r, c: u.c }; u.r = sel.r; u.c = sel.c; sel.r = t.r; sel.c = t.c; sel = null; Sound.sfx('click'); } else sel = u; return refreshAll(); }
+      if (sel && !u && zoneOk(r, c)) { sel.r = r; sel.c = c; sel = null; return refreshAll(); }
+      if (u) { info(u); return; }
+      sel = null; return refreshAll();
+    }
     if (busy || b.over || b.phase !== human || auto) return;
     const u = Field.unitAt(b, r, c);
     if (mode === 'atk' && sel) {
@@ -343,7 +354,9 @@ const FieldUI = (() => {
       const a = sideInfo('A'), d = sideInfo('D');
       $('btPlace').textContent = `${c.pr.name}の合戦`; $('btSides').textContent = `${a.name}家（攻）　対　${d.name}${c.D.did ? '家' : ''}（守）`;
       $('battle').classList.remove('hidden'); $('btModal').classList.add('hidden'); build(); $('btAuto').textContent = 'おまかせ'; info(null); acts(); log(`${b.weather === '雨' ? '雨の中、' : ''}合戦が始まった。十日のうちに城を落とせ！`);
-      dayBanner(); run();
+      deploying = false; deployDone = null;
+      const go = () => { dayBanner(); run(); };
+      if (c.playerSide && !quick && Field.live(b, human).length > 1) { deploying = true; deployDone = go; refreshAll(); log('出陣前に武将の配置を決められる。'); } else go();
     });
   }
   function init() {
