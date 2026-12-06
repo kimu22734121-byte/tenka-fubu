@@ -412,3 +412,13 @@ body.noanim #seasonBanner { animation-duration: .6s; } body.noanim .sb-fall { di
 .ed-st { display: flex; align-items: center; gap: 8px; margin: 4px 0; } .ed-st span { width: 3.2em; } .ed-st input[type=range] { flex: 1; } .ed-st input[type=number] { width: 4.2em; font-size: 16px; padding: 4px; border: 1px solid #8a6a3a; border-radius: 4px; }
 .ed-q { display: flex; gap: 8px; margin-top: 6px; } .face { display: block; } .avatar { width: 38px; height: 38px; flex: none; }
 .pickbk { margin: 10px 0; padding: 8px; border: 1px dotted #c9a24a; border-radius: 6px; font-size: 13px; } .pickbk label { display: inline-flex; align-items: center; gap: 4px; margin: 3px 10px 3px 0; }
+
+/* 武将の行（顔・数値・レーダーチャート） */
+.bsh2 { display: grid; grid-template-columns: 64px 1fr 92px; gap: 6px 8px; align-items: center; padding: 6px 8px; border-radius: 6px; background: rgba(255,255,255,.4); border: 1px solid rgba(60,40,20,.3); }
+.bsh2 .bf svg { width: 64px; height: 64px; display: block; border-radius: 8px; } .bsh2 .nm { font-weight: 700; font-size: 16px; } .bsh2 .sub { font-size: 11px; color: #5a4a30; margin: 1px 0 3px; }
+.bsh2 .abl { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; text-align: center; font-size: 11px; } .bsh2 .abl b { display: block; font-size: 15px; }
+.bsh2 .br svg { display: block; } .bsh2.nobu { background: linear-gradient(135deg, #fff1c0, #e6c76e); border: 2px solid #b8892a; box-shadow: 0 0 8px rgba(230,199,110,.8); } .bsh2.ronin { opacity: .88; border-style: dashed; }
+@media (max-width: 480px) { .bsh2 { grid-template-columns: 56px 1fr; } .bsh2 .bf svg { width: 56px; height: 56px; } .bsh2 .br { grid-column: 1 / -1; display: flex; justify-content: center; margin-top: -2px; } }
+
+.rg { border: 1px solid rgba(90,60,30,.4); border-radius: 6px; margin: 6px 0; background: rgba(255,250,235,.5); } .rg summary { padding: 8px 10px; cursor: pointer; display: flex; justify-content: space-between; } .rg .rep { padding: 0 10px 8px 22px; }
+.bsh2 .bi { display: block; min-width: 0; } .bsh2 .nm { white-space: nowrap; width: auto; display: block; }

@@ -71,10 +71,12 @@
   function bushoRow(b, mine) {
     const age = game.year - b.born, nobu = b.id === 'oda_nobunaga';
     const done = mine && b.status === '仕官中' && b.daimyo === game.player && !Game.canAct(b);
-    return `<div class="bsh${nobu ? ' nobu' : ''}${b.status === '浪人' ? ' ronin' : ''}">
-      <div class="nm"><span class="avatar">${Face.svg(Face.forBusho(b), { size: 38, gold: nobu || b.custom })}</span>${b.custom ? '<span class="star">★</span>' : ''}${esc(b.name)}${nobu ? '<span class="tag" style="background:#8a5a00">別格</span>' : ''}${b.status === '浪人' ? '<span class="tag ronin">浪人</span>' : ''}${b.status === '捕虜' ? '<span class="tag" style="background:#7a3a2a">捕虜</span>' : ''}${done ? '<span class="tag" style="background:#6a5a40">済</span>' : ''}</div>
-      <div class="sub">${age}歳・${esc(b.heishu)}</div>
-      <div class="abl">${BUSHO_STATS.map(([k, l]) => `<div>${l}<b class="${valClass(b[k])}">${b[k]}</b></div>`).join('')}</div></div>`;
+    return `<div class="bsh2${nobu ? ' nobu' : ''}${b.status === '浪人' ? ' ronin' : ''}">
+      <div class="bf">${Face.svg(Face.forBusho(b), { size: 64, gold: nobu || b.custom, cloth: b.daimyo && DAIMYO_BY_ID[b.daimyo] ? DAIMYO_BY_ID[b.daimyo].color : '#6a5a40' })}</div>
+      <div class="bi"><div class="nm">${b.custom ? '<span class="star">★</span>' : ''}${esc(b.name)}${nobu ? '<span class="tag" style="background:#8a5a00">別格</span>' : ''}${b.status === '浪人' ? '<span class="tag ronin">浪人</span>' : ''}${b.status === '捕虜' ? '<span class="tag" style="background:#7a3a2a">捕虜</span>' : ''}${done ? '<span class="tag" style="background:#6a5a40">済</span>' : ''}</div>
+        <div class="sub">${age}歳・${esc(b.heishu)}・忠誠 ${b.loyalty}</div>
+        <div class="abl">${BUSHO_STATS.map(([k, l]) => `<div>${l}<b class="${valClass(b[k])}">${b[k]}</b></div>`).join('')}</div></div>
+      <div class="br">${radarSvg(b, 92)}</div></div>`;
   }
   const refresh = () => renderPanel(curPid);
 
@@ -198,22 +200,31 @@
       setTimeout(() => { el.classList.add('hidden'); res(); }, 2100);
     });
   }
+  let repTab = 'ev', repFilter = 'me';
   function showReport(rep) {
-    const items = [];
-    const d = rep.delta;
-    if (d) {
-      const sg = n => `<b class="${n >= 0 ? 'up' : 'dn'}">${n >= 0 ? '+' : '−'}${fmt(Math.abs(n))}</b>`;
-      items.push(`<li>金の増減 ${sg(d.gold)}　兵糧の増減 ${sg(d.food)}</li>`);
-    }
+    const items = [], d = rep.delta, acts = rep.acts || [], me = game.player;
+    if (d) { const sg = n => `<b class="${n >= 0 ? 'up' : 'dn'}">${n >= 0 ? '+' : '−'}${fmt(Math.abs(n))}</b>`; items.push(`<li>金の増減 ${sg(d.gold)}　兵糧の増減 ${sg(d.food)}</li>`); }
     rep.lines.forEach((l, i) => items.push(`<li class="${l.kind}">${esc(l.text)}${l.rep ? ` <button class="chip" data-rep="${i}">戦いの様子</button>` : ''}</li>`));
     if (rep.newYear) items.push(`<li>${wareki(rep.year)}（${rep.year}年）を迎えた。</li>`);
+    const wars = acts.map((a, i) => ({ a, i })).filter(x => x.a.kind === 'war');
+    // 各家の動き：近い家・大きな家から
+    const near = new Set(Game.ownedBy(me).flatMap(p => p.neighbors).map(n => game.owners[n]).filter(Boolean));
+    const dids = [...new Set(acts.filter(a => a.kind !== 'war').map(a => a.did))].filter(x => repFilter === 'all' || near.has(x)).sort((a, b) => Game.ownedBy(b).length - Game.ownedBy(a).length);
+    const groups = dids.map(did => { const list = acts.filter(a => a.did === did && a.kind !== 'war'); return `<details class="rg"><summary><b>${esc(DAIMYO_BY_ID[did].name)}家</b><small>${list.length}件</small></summary><ul class="rep">${list.map(a => `<li>${esc(a.text)}</li>`).join('')}</ul></details>`; }).join('');
+    const tab = (k, l) => `<button class="tab${repTab === k ? ' on' : ''}" data-rt="${k}" type="button">${l}</button>`;
+    const bodyHtml = repTab === 'ev' ? `<ul class="rep">${items.join('') || '<li>大きな出来事はなく、静かに季節が過ぎた。</li>'}</ul>`
+      : repTab === 'war' ? `<ul class="rep">${wars.map(({ a, i }) => `<li class="${a.did === me || (a.rep && a.rep.defender === me) ? 'battle' : 'news'}">${esc(a.text)}${a.rep ? ` <button class="chip" data-wr="${i}">戦いの様子</button>` : ''}</li>`).join('') || '<li>この季節、各地で大きな合戦はなかった。</li>'}</ul>`
+      : `<div class="tabs"><button class="tab${repFilter === 'me' ? ' on' : ''}" data-rf="me" type="button">隣り合う家</button><button class="tab${repFilter === 'all' ? ' on' : ''}" data-rf="all" type="button">すべての家</button></div>${groups || '<div class="note">動きはなかった。</div>'}`;
     const t = Game.totals(game.player);
     const body = showSheet(`${wareki(rep.year)} ${SEASONS[rep.season]}の報せ`, `国 ${t.n}　金 ${fmt(t.gold)}　兵糧 ${fmt(t.food)}`,
-      `<ul class="rep">${items.join('') || '<li>大きな出来事はなく、静かに季節が過ぎた。</li>'}</ul>
+      `<div class="tabs">${tab('ev', '出来事')}${tab('war', `合戦（${wars.length}）`)}${tab('act', '各家の動き')}</div>${bodyHtml}
        <div class="note">${rep.season === 1 || rep.season === 3 ? '金の収入があった季節。' : rep.season === 2 ? '秋は米の収穫で兵糧が増える。' : '収入は夏・冬に金、秋に兵糧。'}</div>
        <div class="dlg-btns"><button class="fuda" id="dlgOk" type="button">よし</button></div>`, true);
-    body.querySelector('#dlgOk').onclick = () => { closeSheet(); checkEnd(rep.result); };
+    body.querySelector('#dlgOk').onclick = () => { closeSheet(); repTab = 'ev'; checkEnd(rep.result); };
     body.querySelectorAll('[data-rep]').forEach(b => b.onclick = () => showBattle(rep.lines[+b.getAttribute('data-rep')].rep, () => showReport(rep)));
+    body.querySelectorAll('[data-wr]').forEach(b => b.onclick = () => showBattle(acts[+b.getAttribute('data-wr')].rep, () => showReport(rep)));
+    body.querySelectorAll('[data-rt]').forEach(b => b.onclick = () => { repTab = b.getAttribute('data-rt'); showReport(rep); });
+    body.querySelectorAll('[data-rf]').forEach(b => b.onclick = () => { repFilter = b.getAttribute('data-rf'); showReport(rep); });
   }
 
   // ---------- 合戦の結果 ----------
