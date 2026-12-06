@@ -285,7 +285,7 @@ body.noanim #seasonBanner { animation-duration: .6s; } body.noanim .sb-fall { di
 .bt-btns { margin-left: auto; display: flex; gap: 6px; }
 .bt-main { grid-area: main; position: relative; display: flex; align-items: center; justify-content: center; min-height: 0; overflow: hidden; padding: 4px;
   background: radial-gradient(ellipse at 50% 40%, #3a2a18, #120c06); }
-#btSvg { height: 100%; max-height: 100%; max-width: 100%; aspect-ratio: 1 / 1; display: block; border: 3px solid #5a3a22; box-shadow: 0 0 0 2px #1b1008, 0 6px 18px rgba(0,0,0,.7); background: #d7dfae; touch-action: manipulation; cursor: pointer; }
+#btSvg { flex: none; display: block; overflow: hidden; border: 3px solid #5a3a22; box-shadow: 0 0 0 2px #1b1008, 0 6px 18px rgba(0,0,0,.7); background: #d7dfae; touch-action: manipulation; cursor: pointer; }
 .bu { transition: transform .34s ease, opacity .4s; pointer-events: none; }
 .bu.dead { opacity: .2; filter: grayscale(1); } .bu.done { opacity: .62; } .bu.hid { opacity: .55; }
 .bu.sel .koma { stroke: #ffd36a; stroke-width: 4; filter: drop-shadow(0 0 5px #ffd36a); }
@@ -325,3 +325,16 @@ body.noanim #seasonBanner { animation-duration: .6s; } body.noanim .sb-fall { di
   .bt-panel { border-top: 0; border-left: 3px solid var(--gold); align-content: start; }
 }
 @media (max-width: 560px) { .bt-title b { font-size: 17px; } .bt-btns .fuda { font-size: 11px; padding-left: 1.2em; } }
+
+/* 戦場：数・3D・動き */
+.bt-tot { display: flex; gap: 8px; font-size: 13px; font-weight: 700; } #btTotA { color: #ffd36a; } #btTotD { color: #ff9a8a; }
+#btSvg.is3d { background: #2a2012; }
+.cnt { font-family: var(--font); font-weight: 700; font-size: 25px; fill: #fff; stroke: #1e1812; stroke-width: 5px; paint-order: stroke; stroke-linejoin: round; }
+.cnt.foe { fill: #ffd9d0; } .cnt { transition: transform .34s ease, opacity .3s; } .cnt.gone { opacity: 0; }
+.bu .hp, .bu .mo { transform-box: fill-box; transform-origin: 0 50%; transition: transform .5s ease; }
+.bu .ub { animation: bob 1.9s ease-in-out infinite alternate; transform-box: fill-box; }
+.bu.sel .ub { animation: hop .55s ease-in-out infinite alternate; } .bu.done .ub, .bu.dead .ub { animation: none; }
+@keyframes bob { from { transform: translateY(0); } to { transform: translateY(-2.4px); } } @keyframes hop { from { transform: translateY(0); } to { transform: translateY(-7px); } }
+.bu.dead { opacity: .18; filter: grayscale(1); } .bu.dead .cnt { opacity: 0; }
+.fx-dust { fill: rgba(235,225,200,.85); animation: dust .6s ease-out forwards; transform-box: fill-box; transform-origin: center; } @keyframes dust { from { transform: scale(.4); opacity: .9; } to { transform: translateY(-8px) scale(1.7); opacity: 0; } }
+.fx-ball { filter: drop-shadow(0 0 5px #ffb040); } .fx-arr { filter: drop-shadow(0 0 2px #fff); }
