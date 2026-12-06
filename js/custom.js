@@ -28,6 +28,14 @@ const Face = (function () {
     h += `<defs><clipPath id="${id}c"><rect x="3.2" y="3.2" width="93.6" height="93.6" rx="6"/></clipPath><radialGradient id="${id}g" cx="50%" cy="45%" r="75%"><stop offset="0.55" stop-color="${paper}"/><stop offset="1" stop-color="${gold ? '#bf9a4a' : '#a88c58'}"/></radialGradient><filter id="${id}n" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="3"/><feColorMatrix type="saturate" values="0"/></filter></defs>`;
     h += `<rect width="100" height="100" rx="9" fill="${edge}"/><rect x="3.2" y="3.2" width="93.6" height="93.6" rx="6" fill="url(#${id}g)"/><rect x="3.2" y="3.2" width="93.6" height="93.6" rx="6" filter="url(#${id}n)" opacity=".16" style="mix-blend-mode:multiply"/><rect x="3.2" y="3.2" width="93.6" height="93.6" rx="6" fill="none" stroke="rgba(60,30,10,.45)" stroke-width=".8"/><rect width="100" height="5" rx="2" fill="${gold ? '#8a1a14' : '#2a2a30'}" opacity=".85"/>`;
     h += `<g clip-path="url(#${id}c)">`;
+    // 背景：金屏風ふうの帯と家紋の丸
+    const mon = o.cloth || '#4a5a7a';
+    h += `<rect x="3" y="3" width="94" height="60" fill="${gold ? '#d9b866' : '#cdb784'}" opacity=".55"/><path d="M3 20 H97 M3 42 H97" stroke="${gold ? '#b8923c' : '#9a8250'}" stroke-width=".7" opacity=".5"/>`;
+    h += `<g opacity=".55"><circle cx="17" cy="19" r="9" fill="none" stroke="${mon}" stroke-width="1.4"/><circle cx="17" cy="19" r="5.6" fill="${mon}"/><path d="M17 13.4 Q21 17 17 19 Q13 21 17 24.6" fill="none" stroke="#efe4c4" stroke-width="1.5"/></g>`;
+    h += `<g opacity=".55"><circle cx="83" cy="19" r="9" fill="none" stroke="${mon}" stroke-width="1.4"/><circle cx="83" cy="19" r="5.6" fill="${mon}"/><path d="M83 13.4 Q87 17 83 19 Q79 21 83 24.6" fill="none" stroke="#efe4c4" stroke-width="1.5"/></g>`;
+    // 畳の縁
+    h += `<rect x="3" y="92.4" width="94" height="4.6" fill="#2f4a3a"/><rect x="3" y="92.4" width="94" height="1" fill="#c9a24a"/>`;
+    for (let i = 0; i < 12; i++) h += `<path d="M${9 + i * 8} 94.7 l2 -1.3 l2 1.3 l-2 1.3z" fill="#e8d9a8" opacity=".85"/>`;
     // 肩衣または具足
     if (helm === 2) {
       h += `<path d="M2 100 Q6 82 28 77 L42 73 H58 L72 77 Q94 82 98 100Z" fill="#23232b"/>`;
@@ -36,6 +44,10 @@ const Face = (function () {
     } else {
       h += `<path d="M2 100 L3 86 Q6 80 26 77 L42 73 H58 L74 77 Q94 80 97 86 L98 100Z" fill="${cloth}"/><path d="M3 86 Q6 80 26 77 L30 80 Q12 84 8 92Z M97 86 Q94 80 74 77 L70 80 Q88 84 92 92Z" fill="rgba(0,0,0,.22)"/><circle cx="50" cy="95" r="5.6" fill="#f1e6cc" opacity=".92"/><circle cx="50" cy="95" r="3.4" fill="none" stroke="${cloth}" stroke-width="1.4"/><circle cx="50" cy="95" r="1.1" fill="${cloth}"/>`;
       h += `<path d="M30 78 L44 100 M70 78 L56 100" stroke="rgba(0,0,0,.22)" stroke-width="1.4"/><path d="M40 73 L50 90 L60 73" fill="#f1e6cc" stroke="#d9c9a3" stroke-width="1"/><path d="M42 73 L50 86 L58 73" fill="#d5b88a"/>`;
+    }
+    if (helm !== 2) {
+      h += `<path d="M3 92 L1 84 Q6 76 24 74 L36 72 L30 80 Q12 82 7 92Z M97 92 L99 84 Q94 76 76 74 L64 72 L70 80 Q88 82 93 92Z" fill="${cloth}" stroke="rgba(0,0,0,.35)" stroke-width=".8"/>`;
+      for (let y = 82; y < 92; y += 4) for (let x = 12; x < 90; x += 6) if (x < 30 || x > 70) h += `<circle cx="${x + (y % 8 ? 3 : 0)}" cy="${y}" r=".7" fill="rgba(255,255,255,.28)"/>`;
     }
     h += `<path d="M41 62 H59 V78 Q50 86 41 78Z" fill="${SKIN}" stroke="${LINE}" stroke-width=".8"/><path d="M41 74 Q50 84 59 74 V78 Q50 86 41 78Z" fill="rgba(90,40,20,.35)"/>`;
     // 後ろ髪
