@@ -338,3 +338,16 @@ body.noanim #seasonBanner { animation-duration: .6s; } body.noanim .sb-fall { di
 .bu.dead { opacity: .18; filter: grayscale(1); } .bu.dead .cnt { opacity: 0; }
 .fx-dust { fill: rgba(235,225,200,.85); animation: dust .6s ease-out forwards; transform-box: fill-box; transform-origin: center; } @keyframes dust { from { transform: scale(.4); opacity: .9; } to { transform: translateY(-8px) scale(1.7); opacity: 0; } }
 .fx-ball { filter: drop-shadow(0 0 5px #ffb040); } .fx-arr { filter: drop-shadow(0 0 2px #fff); }
+
+/* 射程のモデル・相性表 */
+#btRef { display: none; border-top: 1px solid rgba(60,40,20,.35); padding-top: 6px; overflow-y: auto; }
+.ref-t { font-size: 12px; letter-spacing: .15em; color: var(--vermilion); font-weight: 700; margin: 4px 0; } .ref-t small { color: #6a5a40; font-weight: 400; letter-spacing: 0; margin-left: 4px; font-size: 10px; }
+.rms { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; } .rm { text-align: center; padding: 2px; border-radius: 6px; border: 2px solid transparent; } .rm.sel { border-color: var(--gold); background: rgba(255,243,196,.7); }
+.rm svg { display: block; margin: 0 auto; } .rm b { font-size: 12px; display: block; } .rm small { font-size: 10px; color: #6a5a40; }
+.rm-on { fill: #d8503a; stroke: #7a1a0c; stroke-width: .8; } .rm-off { fill: rgba(60,40,20,.12); } .rm-me { fill: #1e1812; }
+.mt { border-collapse: collapse; width: 100%; font-size: 13px; text-align: center; } .mt th, .mt td { padding: 2px 0; border: 1px solid rgba(60,40,20,.25); } .mt th { font-size: 11px; background: rgba(60,40,20,.12); white-space: nowrap; }
+.mt tr.sel th { background: var(--gold2); } .mt td.g2 { background: #7fbf6a; color: #123; font-weight: 700; } .mt td.g1 { background: #c8e0a0; } .mt td.b1 { background: #f0cfb8; } .mt td.b2 { background: #d8785a; color: #fff; font-weight: 700; } .mt td.n { color: #9a8a6a; }
+.ref-n { font-size: 10px; color: #6a5a40; margin-top: 4px; line-height: 1.5; }
+.ref-card { max-height: 70vh; overflow-y: auto; }
+.hl.rg { fill: rgba(220,60,40,.2); stroke: rgba(200,50,30,.7); stroke-width: 1.2; stroke-dasharray: 4 3; } .hl.soft { fill: rgba(255,170,40,.3); stroke: #e08a10; stroke-width: 2.4; stroke-dasharray: 5 3; }
+@media (orientation: landscape) and (min-width: 700px) { #btRef { display: block; } .bt-panel { overflow-y: auto; } #btRefBtn { display: none; } }

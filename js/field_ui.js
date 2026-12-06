@@ -152,6 +152,18 @@ const FieldUI = (() => {
   }
   function log(t) { logs.push(t); if (logs.length > 40) logs.shift(); const box = $('btLog'); box.innerHTML = logs.slice(-4).map(x => `<div>${esc(x)}</div>`).join(''); }
 
+  // ---------- 射程のモデルと相性表 ----------
+  function refHtml(selType) {
+    const types = HEISHU.map(h => h.id), sym = m => m >= 1.4 ? ['◎', 'g2'] : m >= 1.15 ? ['○', 'g1'] : m <= 0.75 ? ['×', 'b2'] : m <= 0.9 ? ['△', 'b1'] : ['・', 'n'];
+    const model = h => { const rg = h.range; let s = ''; for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) { const d = Math.abs(x) + Math.abs(y), me = x === 0 && y === 0; s += `<rect x="${(x + 3) * 11 + 1}" y="${(y + 3) * 11 + 1}" width="10" height="10" rx="2" class="${me ? 'rm-me' : d <= rg ? 'rm-on' : 'rm-off'}"/>`; } return `<div class="rm${h.id === selType ? ' sel' : ''}"><svg viewBox="0 0 78 78" width="62" height="62">${s}</svg><b>${h.mark} ${h.id}</b><small>射程${h.range}・移動${h.move}</small></div>`; };
+    const rows = types.map(a => `<tr class="${a === selType ? 'sel' : ''}"><th>${HEISHU_BY_ID[a].mark} ${a}</th>${types.map(d => { const [t, c] = sym(matchOf(a, d)); return `<td class="${c}">${t}</td>`; }).join('')}</tr>`).join('');
+    return `<div class="ref-t">射程のモデル<small>（赤が攻撃できるマス・中央が自分）</small></div><div class="rms">${HEISHU.map(model).join('')}</div>
+      <div class="ref-t">兵種の相性表<small>（左の兵種が攻めたとき）</small></div>
+      <table class="mt"><tr><th></th>${types.map(t => `<th>${HEISHU_BY_ID[t].mark}</th>`).join('')}</tr>${rows}</table>
+      <div class="ref-n">◎ 大きく有利　○ 有利　・ ふつう　△ 不利　× 大きく不利<br>水軍は海沿いの国との戦いで強い。雨の日は鉄砲が撃てない。</div>`;
+  }
+  function renderRef() { const t = sel ? sel.type : null; $('btRef').innerHTML = refHtml(t); }
+
   // ---------- 情報・操作パネル ----------
   function info(u) {
     const box = $('btInfo'); if (!u) { box.innerHTML = '<div class="bt-hint">自軍の駒（金の点）をタップして命令</div>'; return; }
@@ -184,10 +196,17 @@ const FieldUI = (() => {
     else if (mode === 'duelT') { hint('一騎討ちを申し込む相手をタップ'); add('もどる', () => { mode = 'act'; refreshAll(); }); }
   }
   function refreshAll() {
-    clearHl(); renderUnits(); info(sel); acts();
+    clearHl(); renderUnits(); info(sel); acts(); renderRef();
     if (!sel || b.phase !== human || busy || auto) return;
     const u = sel;
-    if (mode === 'move') { hl([...Field.reach(b, u).keys()].map(k => [Math.floor(k / Field.C), k % Field.C]), 'mv'); hl([[u.r, u.c]], 'cur'); }
+    const rangeCells = () => { const rg = Field.rangeOf(u), a = []; for (let r = 0; r < Field.R; r++) for (let c = 0; c < Field.C; c++) { const d = Math.abs(r - u.r) + Math.abs(c - u.c); if (d >= 1 && d <= rg) a.push([r, c]); } return a; };
+    if (mode === 'move') {
+      const rc = Field.reach(b, u); hl([...rc.keys()].map(k => [Math.floor(k / Field.C), k % Field.C]), 'mv'); hl([[u.r, u.c]], 'cur');
+      // 今のターンに攻撃が届く敵に印
+      const can = Field.foes(b, u).filter(x => !x.hidden && [...rc.keys()].some(k => { const r = Math.floor(k / Field.C), c = k % Field.C; const d = Math.abs(r - x.r) + Math.abs(c - x.c); return d >= 1 && d <= Field.rangeOf(u); }));
+      hl(can.map(x => [x.r, x.c]), 'soft');
+    }
+    if (mode === 'act' || mode === 'atk') { const tg = Field.targetsFrom(b, u, u.r, u.c); const hit = new Set(tg.units.map(x => x.r * Field.C + x.c)); hl(rangeCells().filter(([r, c]) => !hit.has(r * Field.C + c)), 'rg'); }
     if (mode === 'atk') { const tg = Field.targetsFrom(b, u, u.r, u.c); hl(tg.units.map(x => [x.r, x.c]), 'at'); if (tg.castle) hl([[b.castle.r, b.castle.c]], 'at'); }
     if (mode === 'tacT') hl(Field.tTargets(b, u, tkind).map(x => [x.r, x.c]), 'at');
     if (mode === 'duelT') hl(Field.foes(b, u).filter(x => Field.dist(u, x) === 1 && x.b.id && !x.hidden && !b.duelUsed.has(x.b.id)).map(x => [x.r, x.c]), 'at');
@@ -322,6 +341,7 @@ const FieldUI = (() => {
   function init() {
     svg = $('btSvg'); window.addEventListener('resize', () => { if (b && !finished) fitBoard(); });
     svg.addEventListener('click', e => { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const q = pt.matrixTransform(svg.getScreenCTM().inverse()); const cell = hitCell(q.x, q.y); if (cell) onCell(cell[0], cell[1]); });
+    $('btRefBtn').onclick = () => { const m = modal(`<div class="ref-card" style="text-align:left">${refHtml(sel ? sel.type : null)}</div><div class="duel-b"><button class="fuda" id="refClose" type="button">とじる</button></div>`); m.querySelector('#refClose').onclick = closeModal; };
     $('bt3d').onclick = () => { is3d = !is3d; try { localStorage.setItem('tenka_bt3d', is3d ? '1' : '0'); } catch (_) {} if (b && !finished) { build(); refreshAll(); } $('bt3d').textContent = is3d ? '2D' : '3D'; };
     try { is3d = localStorage.getItem('tenka_bt3d') !== '0'; } catch (_) {} $('bt3d').textContent = is3d ? '2D' : '3D';
     $('btAuto').onclick = () => { auto = !auto; $('btAuto').textContent = auto ? '手動にもどす' : 'おまかせ'; if (auto) { sel = null; mode = 'idle'; clearHl(); if (wake) { const w = wake; wake = null; w(); } } acts(); };
